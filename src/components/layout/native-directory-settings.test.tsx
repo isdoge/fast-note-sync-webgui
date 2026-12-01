@@ -1,0 +1,106 @@
+import { fireEvent, render, screen, waitFor } from "@testing-library/react"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+import { NativeDirectorySettings } from "./native-directory-settings"
+import zhCN from "@/i18n/locales/zh-CN"
+import en from "@/i18n/locales/en"
+import ja from "@/i18n/locales/ja"
+import ko from "@/i18n/locales/ko"
+import zhTW from "@/i18n/locales/zh-TW"
+import type { NativeDirectoryMapping } from "@/lib/types/native-directory"
+
+const mocks = vi.hoisted(() => ({
+  getOverview: vi.fn(), saveSettings: vi.fn(), saveMapping: vi.fn(), deleteMapping: vi.fn(), runAction: vi.fn(), getConflicts: vi.fn(), resolveConflict: vi.fn(), getUsers: vi.fn(), getVaults: vi.fn(),
+}))
+
+const translate = (key: string, options?: Record<string, unknown>) => {
+  const template = (zhCN as Record<string, string>)[key] || key
+  return template.replace(/\{\{(\w+)\}\}/g, (_, name: string) => String(options?.[name] ?? ""))
+}
+vi.mock("react-i18next", () => ({
+  useTranslation: () => ({ t: translate }),
+}))
+vi.mock("@/components/api-handle/native-directory-handle", () => ({ useNativeDirectoryHandle: () => mocks }))
+vi.mock("@/components/common/Toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
+
+const mapping: NativeDirectoryMapping = {
+  id: 7, name: "博客目录", uid: 2, vaultId: 3, path: "notes/blog", mode: "bidirectional",
+  includeNotes: true, includeAttachments: true, includeFolders: true, includeSettings: false,
+  excludePatterns: [], enabled: true, status: "idle", pendingCount: 0, failedCount: 0, conflictCount: 1, lastError: "",
+}
+const overview = { enabled: false, allowedRoots: ["/srv/notes"], mappings: [mapping] }
+
+function setup() {
+  Element.prototype.scrollIntoView = vi.fn()
+  Element.prototype.hasPointerCapture = vi.fn(() => false)
+  Element.prototype.setPointerCapture = vi.fn()
+  Element.prototype.releasePointerCapture = vi.fn()
+  return render(<NativeDirectorySettings />)
+}
+
+describe("NativeDirectorySettings", () => {
+  beforeEach(() => {
+    vi.restoreAllMocks()
+    vi.stubGlobal("localStorage", { getItem: vi.fn(() => "test-token"), setItem: vi.fn(), removeItem: vi.fn(), clear: vi.fn() })
+    vi.clearAllMocks()
+    mocks.getOverview.mockResolvedValue(overview)
+    mocks.saveSettings.mockResolvedValue({ ...overview, enabled: true })
+    mocks.runAction.mockResolvedValue(mapping)
+    mocks.deleteMapping.mockResolvedValue(null)
+    mocks.getConflicts.mockResolvedValue([{ id: 11, mappingId: 7, path: "a.md", kind: "note", reason: "本地与服务端均有改动", localHash: "0123456789abcdef0123456789abcdef", serverHash: "fedcba9876543210fedcba9876543210", state: "pending", createdAt: "2026-12-01T00:00:00Z" }])
+    mocks.resolveConflict.mockResolvedValue({ state: "resolved" })
+  })
+
+  it("loads the global switch without enabling it implicitly and saves the draft settings path", async () => {
+    setup()
+    const checkbox = await screen.findByRole("checkbox", { name: "启用本地目录同步" })
+    expect(checkbox).not.toBeChecked()
+    fireEvent.click(checkbox)
+    fireEvent.click(screen.getByRole("button", { name: "保存设置" }))
+    await waitFor(() => expect(mocks.saveSettings).toHaveBeenCalledWith(true))
+  })
+
+  it("requires adoption confirmation and explains that scans and time do not overwrite files", async () => {
+    setup()
+    fireEvent.click(await screen.findByRole("button", { name: "接管现有目录" }))
+    expect(screen.getByText("将现有目录纳入此映射。扫描不会修改文件；内容不一致的项目会列为冲突，不会根据修改时间自动覆盖任何一侧。")).toBeInTheDocument()
+    expect(mocks.runAction).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole("button", { name: "确认接管" }))
+    await waitFor(() => expect(mocks.runAction).toHaveBeenCalledWith(7, "adopt"))
+  })
+
+  it("only removes the mapping registration after a file-preserving confirmation", async () => {
+    setup()
+    fireEvent.click(await screen.findByRole("button", { name: "删除映射登记" }))
+    expect(screen.getByText("只会停止并删除这条映射的管理登记，目录及其中已同步的普通文件都会保留。不会删除目录或文件。")).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "删除登记，保留文件" }))
+    await waitFor(() => expect(mocks.deleteMapping).toHaveBeenCalledWith(7))
+  })
+
+  it("shows server conflict data and refreshes after a confirmed keep-server action", async () => {
+    setup()
+    fireEvent.click(await screen.findByRole("button", { name: "冲突" }))
+    expect(await screen.findByText("a.md")).toBeInTheDocument()
+    expect(screen.getByText("本地与服务端均有改动")).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "保留服务端" }))
+    fireEvent.click(screen.getByRole("button", { name: "确定" }))
+    await waitFor(() => expect(mocks.resolveConflict).toHaveBeenCalledWith(7, 11, "keep_server"))
+    expect(mocks.getConflicts).toHaveBeenCalledTimes(2)
+    expect(mocks.getOverview).toHaveBeenCalledTimes(2)
+  })
+
+  it("renders only the returned scan preview", async () => {
+    mocks.runAction.mockResolvedValue({ matchedCount: 2, remoteOnlyCount: 1, localOnlyCount: 0, conflictCount: 0, entries: [{ path: "a.md", kind: "note", action: "write", reason: "仅服务端" }] })
+    setup()
+    fireEvent.click(await screen.findByRole("button", { name: "扫描预览" }))
+    expect(await screen.findByText("以下是服务端本次实际扫描的结果；扫描本身不会修改目录文件。")).toBeInTheDocument()
+    expect(screen.getByText("a.md")).toBeInTheDocument()
+  })
+
+  it("keeps all five locales aligned for the new UI keys", () => {
+    const keys = Object.keys(zhCN).filter((key) => key.startsWith("ui.nativeDirectory."))
+    expect(keys.length).toBeGreaterThan(80)
+    for (const dictionary of [en, ja, ko, zhTW]) {
+      expect(Object.keys(dictionary).filter((key) => key.startsWith("ui.nativeDirectory.")).sort()).toEqual(keys.sort())
+    }
+  })
+})

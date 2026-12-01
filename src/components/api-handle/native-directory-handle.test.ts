@@ -1,0 +1,36 @@
+import { renderHook } from "@testing-library/react"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+import { useNativeDirectoryHandle } from "./native-directory-handle"
+
+const response = (data: unknown) => Promise.resolve({ ok: true, json: () => Promise.resolve({ code: 1, data }) })
+
+describe("useNativeDirectoryHandle", () => {
+  beforeEach(() => {
+    vi.clearAllMocks()
+    localStorage.setItem("token", "test-token")
+    vi.stubGlobal("fetch", vi.fn(() => response({})))
+  })
+
+  it("uses the drafted management API without a hard-coded user id", async () => {
+    const { result } = renderHook(() => useNativeDirectoryHandle())
+    await result.current.getVaults(42)
+    await result.current.runAction(7, "scan")
+    await result.current.resolveConflict(7, 11, "keep_both")
+    const calls = vi.mocked(fetch).mock.calls
+    expect(new URL(calls[0][0] as string).pathname).toBe("/api/vault")
+    expect(new URL(calls[0][0] as string).searchParams.get("uid")).toBe("42")
+    expect(calls[1][0]).toContain("/api/admin/native-directories/7/actions")
+    expect(JSON.parse(calls[1][1]?.body as string)).toEqual({ action: "scan" })
+    expect(calls[2][0]).toContain("/api/admin/native-directories/7/conflicts/11/actions")
+    expect(JSON.parse(calls[2][1]?.body as string)).toEqual({ action: "keep_both" })
+    expect(calls[0][1]?.headers).toMatchObject({ Authorization: "Bearer test-token" })
+  })
+
+  it("submits the selected allowed root separately from the relative path", async () => {
+    const { result } = renderHook(() => useNativeDirectoryHandle())
+    const data = { name: "博客", uid: 42, vaultId: 9, root: "/admin/configured/root", relativePath: "notes/blog", mode: "readonly" as const, includeNotes: true, includeAttachments: true, includeFolders: true, includeSettings: false, excludePatterns: [], enabled: false }
+    await result.current.saveMapping(data)
+    expect(vi.mocked(fetch).mock.calls[0][0]).toContain("/api/admin/native-directories")
+    expect(JSON.parse(vi.mocked(fetch).mock.calls[0][1]?.body as string)).toEqual(data)
+  })
+})

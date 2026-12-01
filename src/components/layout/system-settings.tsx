@@ -23,6 +23,7 @@ import { SupportList } from "./support-list";
 import { Overview } from "./overview";
 import { UserManagment } from "./user-managment";
 import { SourceProbePanel } from "./source-probe-panel";
+import { NativeDirectorySettings } from "./native-directory-settings";
 
 
 interface SystemConfig {
@@ -733,6 +734,10 @@ export function SystemSettings({ onBack, isDashboard = false, isAdmin = false }:
                                         <Router className="h-4 w-4 mr-2" />
                                         {t("ui.settings.tunnelGatewayConfig")}
                                     </TabsTrigger>
+                                    <TabsTrigger value="native-directory" className="flex-none px-6 h-12 rounded-none border-y-transparent border-x-transparent border-r border-r-border/30 bg-transparent data-[state=active]:bg-card transition-all font-medium text-muted-foreground data-[state=active]:text-primary">
+                                        <HardDrive className="h-4 w-4 mr-2" />
+                                        {t("ui.nativeDirectory.title")}
+                                    </TabsTrigger>
                                     <TabsTrigger value="advanced" className="flex-none px-6 h-12 rounded-none border-y-transparent border-r-transparent border-l-transparent bg-transparent data-[state=active]:bg-card transition-all font-medium text-muted-foreground data-[state=active]:text-primary">
                                         <Cog className="h-4 w-4 mr-2" />
                                         {t("ui.settings.advancedConfig")}
@@ -1201,6 +1206,10 @@ export function SystemSettings({ onBack, isDashboard = false, isAdmin = false }:
                                          </div>
                                      )}
                                  </TabsContent>
+
+                                <TabsContent value="native-directory" className="p-6 space-y-5 mt-0 outline-none">
+                                    <NativeDirectorySettings />
+                                </TabsContent>
 
                                 <TabsContent value="advanced" className="p-6 space-y-5 mt-0 outline-none">
                                     <h2 className="text-lg font-bold text-card-foreground flex items-center gap-2">
