@@ -19,10 +19,6 @@ import type { VaultType } from "@/lib/types/vault"
 
 const ACTIVE_STATUSES: NativeDirectoryStatus[] = ["running", "scanning"]
 
-function isPreview(data: NativeDirectoryMapping | NativeDirectoryScanPreview): data is NativeDirectoryScanPreview {
-  return "entries" in data && "matchedCount" in data
-}
-
 function MappingForm({ mapping, allowedRoots, onSaved, onCancel }: { mapping?: NativeDirectoryMapping; allowedRoots: string[]; onSaved: () => void; onCancel: () => void }) {
   const { t } = useTranslation()
   const { saveMapping, getUsers, getVaults } = useNativeDirectoryHandle()
@@ -36,8 +32,8 @@ function MappingForm({ mapping, allowedRoots, onSaved, onCancel }: { mapping?: N
     name: mapping?.name || "",
     uid: mapping?.uid ? String(mapping.uid) : "",
     vaultId: mapping?.vaultId ? String(mapping.vaultId) : "",
-    root: allowedRoots.length === 1 ? allowedRoots[0] : "",
-    relativePath: mapping?.path || "",
+    root: mapping?.root || (allowedRoots.length === 1 ? allowedRoots[0] : ""),
+    relativePath: mapping?.relativePath || "",
     mode: mapping?.mode || "readonly",
     includeNotes: mapping?.includeNotes ?? true,
     includeAttachments: mapping?.includeAttachments ?? true,
@@ -263,8 +259,10 @@ export function NativeDirectorySettings() {
     setBusy((current) => ({ ...current, [`${id}-${action}`]: true }))
     try {
       const result = await requestAction(id, action)
-      if (isPreview(result)) setPreview(result)
-      else if (result.preview) setPreview(result.preview)
+      if (result.preview && (action === "scan" || action === "adopt")) setPreview(result.preview)
+      if (result.mapping) {
+        setOverview((current) => ({ ...current, mappings: current.mappings.map((mapping) => mapping.id === id ? result.mapping : mapping) }))
+      }
       await loadOverview()
       toast.success(t(`ui.nativeDirectory.actionSuccess.${action}`))
     } catch (reason) {
@@ -318,7 +316,7 @@ export function NativeDirectorySettings() {
   </Button>
   const userName = (uid: number) => t("ui.nativeDirectory.userId", { uid })
   const vaultName = (id: number) => t("ui.nativeDirectory.vaultId", { id })
-  const formatTime = (value?: string) => value ? new Date(value).toLocaleString() : t("ui.common.never")
+  const formatTime = (value?: number | string) => value ? new Date(value).toLocaleString() : t("ui.common.never")
   const hash = (value: string) => value ? (value.length > 20 ? `${value.slice(0, 8)}…${value.slice(-8)}` : value) : "-"
 
   if (loading) return <div className="flex justify-center py-16 text-muted-foreground"><Loader2 className="mr-2 h-5 w-5 animate-spin" />{t("ui.common.loading")}</div>

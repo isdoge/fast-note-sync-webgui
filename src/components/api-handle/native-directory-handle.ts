@@ -4,12 +4,12 @@ import { buildApiHeaders } from "@/lib/utils/api-headers"
 import env from "@/env"
 import type {
   NativeDirectoryAction,
+  NativeDirectoryActionResult,
   NativeDirectoryConflict,
   NativeDirectoryConflictAction,
   NativeDirectoryMapping,
   NativeDirectoryMappingRequest,
   NativeDirectoryOverview,
-  NativeDirectoryScanPreview,
 } from "@/lib/types/native-directory"
 import type { UserInfo } from "@/lib/types/user"
 import type { VaultType } from "@/lib/types/vault"
@@ -25,7 +25,7 @@ interface ApiResponse<T> {
 const BASE_PATH = "/api/admin/native-directories"
 
 function isSuccess<T>(response: ApiResponse<T>) {
-  return response.code > 0 && response.code < 200 && response.status !== false
+  return response.code > 0 && response.code <= 200 && response.status !== false
 }
 
 function responseError<T>(response: ApiResponse<T>) {
@@ -51,15 +51,14 @@ export function useNativeDirectoryHandle() {
   const saveSettings = useCallback((enabled: boolean) => request<NativeDirectoryOverview>(`${BASE_PATH}/settings`, "POST", { enabled }), [request])
   const saveMapping = useCallback((mapping: NativeDirectoryMappingRequest, id?: number) => request<NativeDirectoryMapping>(id ? `${BASE_PATH}/${id}` : BASE_PATH, id ? "PUT" : "POST", mapping), [request])
   const deleteMapping = useCallback((id: number) => request<null>(`${BASE_PATH}/${id}`, "DELETE"), [request])
-  const runAction = useCallback((id: number, action: NativeDirectoryAction) => request<NativeDirectoryMapping | NativeDirectoryScanPreview>(`${BASE_PATH}/${id}/actions`, "POST", { action }), [request])
+  const runAction = useCallback((id: number, action: NativeDirectoryAction) => request<NativeDirectoryActionResult>(`${BASE_PATH}/${id}/actions`, "POST", { action }), [request])
   const getConflicts = useCallback((id: number) => request<NativeDirectoryConflict[]>(`${BASE_PATH}/${id}/conflicts`), [request])
   const resolveConflict = useCallback((id: number, conflictId: number, action: NativeDirectoryConflictAction) => request<NativeDirectoryConflict>(`${BASE_PATH}/${id}/conflicts/${conflictId}/actions`, "POST", { action }), [request])
   const getUsers = useCallback(async () => {
     const result = await request<{ list?: UserInfo[] } | UserInfo[]>("/api/admin/users/list?page=1&pageSize=100")
     return Array.isArray(result) ? result : result.list || []
   }, [request])
-  // The server must honor uid for this administrator-only use, not just the token user.
-  const getVaults = useCallback((uid: number) => request<VaultType[]>(`/api/vault?uid=${encodeURIComponent(uid)}&limit=100`), [request])
+  const getVaults = useCallback((uid: number) => request<VaultType[]>(`${BASE_PATH}/vaults?uid=${encodeURIComponent(uid)}`), [request])
 
   return useMemo(() => ({
     getOverview,

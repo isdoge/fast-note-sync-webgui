@@ -23,7 +23,7 @@ vi.mock("@/components/api-handle/native-directory-handle", () => ({ useNativeDir
 vi.mock("@/components/common/Toast", () => ({ toast: { success: vi.fn(), error: vi.fn() } }))
 
 const mapping: NativeDirectoryMapping = {
-  id: 7, name: "博客目录", uid: 2, vaultId: 3, path: "notes/blog", mode: "bidirectional",
+  id: 7, name: "博客目录", uid: 2, vaultId: 3, path: "/srv/notes/notes/blog", root: "/srv/notes", relativePath: "notes/blog", initialized: true, mode: "bidirectional",
   includeNotes: true, includeAttachments: true, includeFolders: true, includeSettings: false,
   excludePatterns: [], enabled: true, status: "idle", pendingCount: 0, failedCount: 0, conflictCount: 1, lastError: "",
 }
@@ -34,6 +34,7 @@ function setup() {
   Element.prototype.hasPointerCapture = vi.fn(() => false)
   Element.prototype.setPointerCapture = vi.fn()
   Element.prototype.releasePointerCapture = vi.fn()
+  vi.stubGlobal("ResizeObserver", class { observe() {} unobserve() {} disconnect() {} })
   return render(<NativeDirectorySettings />)
 }
 
@@ -44,7 +45,7 @@ describe("NativeDirectorySettings", () => {
     vi.clearAllMocks()
     mocks.getOverview.mockResolvedValue(overview)
     mocks.saveSettings.mockResolvedValue({ ...overview, enabled: true })
-    mocks.runAction.mockResolvedValue(mapping)
+    mocks.runAction.mockResolvedValue({ action: "enable", mapping })
     mocks.deleteMapping.mockResolvedValue(null)
     mocks.getConflicts.mockResolvedValue([{ id: 11, mappingId: 7, path: "a.md", kind: "note", reason: "本地与服务端均有改动", localHash: "0123456789abcdef0123456789abcdef", serverHash: "fedcba9876543210fedcba9876543210", state: "pending", createdAt: "2026-12-01T00:00:00Z" }])
     mocks.resolveConflict.mockResolvedValue({ state: "resolved" })
@@ -89,11 +90,32 @@ describe("NativeDirectorySettings", () => {
   })
 
   it("renders only the returned scan preview", async () => {
-    mocks.runAction.mockResolvedValue({ matchedCount: 2, remoteOnlyCount: 1, localOnlyCount: 0, conflictCount: 0, entries: [{ path: "a.md", kind: "note", action: "write", reason: "仅服务端" }] })
+    mocks.runAction.mockResolvedValue({ action: "scan", mapping, preview: { matchedCount: 2, remoteOnlyCount: 1, localOnlyCount: 0, conflictCount: 0, entries: [{ path: "a.md", kind: "note", action: "write", reason: "仅服务端" }] } })
     setup()
     fireEvent.click(await screen.findByRole("button", { name: "扫描预览" }))
     expect(await screen.findByText("以下是服务端本次实际扫描的结果；扫描本身不会修改目录文件。")).toBeInTheDocument()
     expect(screen.getByText("a.md")).toBeInTheDocument()
+  })
+
+  it("restores root and relative path when editing with multiple allowed roots", async () => {
+    mocks.getOverview.mockResolvedValue({ ...overview, allowedRoots: ["/srv/notes", "/srv/archive"] })
+    mocks.getUsers.mockResolvedValue([{ uid: 2, username: "editor" }])
+    mocks.getVaults.mockResolvedValue([{ id: "3", vault: "博客" }])
+    setup()
+    fireEvent.click(await screen.findByRole("button", { name: "编辑" }))
+    const relativePath = await screen.findByLabelText("根目录下的相对路径")
+    expect(relativePath).toHaveValue("notes/blog")
+    fireEvent.change(screen.getByLabelText("映射名称"), { target: { value: "博客映射" } })
+    fireEvent.click(screen.getByRole("button", { name: "保存" }))
+    await waitFor(() => expect(mocks.saveMapping).toHaveBeenCalledWith(expect.objectContaining({ root: "/srv/notes", relativePath: "notes/blog" }), 7))
+  })
+
+  it("formats millisecond timestamps and treats zero as never", async () => {
+    mocks.getOverview.mockResolvedValue({ ...overview, mappings: [{ ...mapping, lastScanAt: 1767225600000, lastSyncAt: 0 }] })
+    setup()
+    await screen.findByText("博客目录")
+    expect(screen.getByText(`上次扫描: ${new Date(1767225600000).toLocaleString()}`)).toBeInTheDocument()
+    expect(screen.getByText("上次同步: 从未使用")).toBeInTheDocument()
   })
 
   it("keeps all five locales aligned for the new UI keys", () => {

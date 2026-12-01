@@ -25,6 +25,9 @@ export interface NativeDirectoryMapping {
   uid: number
   vaultId: number
   path: string
+  root: string
+  relativePath: string
+  initialized: boolean
   mode: NativeDirectoryMode
   includeNotes: boolean
   includeAttachments: boolean
@@ -33,12 +36,17 @@ export interface NativeDirectoryMapping {
   excludePatterns: string[]
   enabled: boolean
   status: NativeDirectoryStatus
-  lastScanAt?: string
-  lastSyncAt?: string
+  lastScanAt?: number
+  lastSyncAt?: number
   pendingCount: number
   failedCount: number
   conflictCount: number
   lastError: string
+}
+
+export interface NativeDirectoryActionResult {
+  action: NativeDirectoryAction
+  mapping: NativeDirectoryMapping
   preview?: NativeDirectoryScanPreview
 }
 

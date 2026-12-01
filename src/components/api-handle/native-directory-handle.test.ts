@@ -2,7 +2,7 @@ import { renderHook } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { useNativeDirectoryHandle } from "./native-directory-handle"
 
-const response = (data: unknown) => Promise.resolve({ ok: true, json: () => Promise.resolve({ code: 1, data }) })
+const response = (data: unknown, code = 1) => Promise.resolve({ ok: true, json: () => Promise.resolve({ code, data }) })
 
 describe("useNativeDirectoryHandle", () => {
   beforeEach(() => {
@@ -17,7 +17,7 @@ describe("useNativeDirectoryHandle", () => {
     await result.current.runAction(7, "scan")
     await result.current.resolveConflict(7, 11, "keep_both")
     const calls = vi.mocked(fetch).mock.calls
-    expect(new URL(calls[0][0] as string).pathname).toBe("/api/vault")
+    expect(new URL(calls[0][0] as string).pathname).toBe("/api/admin/native-directories/vaults")
     expect(new URL(calls[0][0] as string).searchParams.get("uid")).toBe("42")
     expect(calls[1][0]).toContain("/api/admin/native-directories/7/actions")
     expect(JSON.parse(calls[1][1]?.body as string)).toEqual({ action: "scan" })
@@ -32,5 +32,11 @@ describe("useNativeDirectoryHandle", () => {
     await result.current.saveMapping(data)
     expect(vi.mocked(fetch).mock.calls[0][0]).toContain("/api/admin/native-directories")
     expect(JSON.parse(vi.mocked(fetch).mock.calls[0][1]?.body as string)).toEqual(data)
+  })
+
+  it("accepts the project's successful code 200 responses", async () => {
+    vi.mocked(fetch).mockImplementation(() => response({ enabled: true }, 200))
+    const { result } = renderHook(() => useNativeDirectoryHandle())
+    await expect(result.current.saveSettings(true)).resolves.toEqual({ enabled: true })
   })
 })
