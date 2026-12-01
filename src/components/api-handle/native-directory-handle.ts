@@ -9,6 +9,7 @@ import type {
   NativeDirectoryConflictAction,
   NativeDirectoryMapping,
   NativeDirectoryMappingRequest,
+  NativeDirectoryMigrationCheck,
   NativeDirectoryOverview,
 } from "@/lib/types/native-directory"
 import type { UserInfo } from "@/lib/types/user"
@@ -48,6 +49,7 @@ export function useNativeDirectoryHandle() {
   }, [token])
 
   const getOverview = useCallback(() => request<NativeDirectoryOverview>(BASE_PATH), [request])
+  const getMigrationCheck = useCallback(() => request<NativeDirectoryMigrationCheck>(`${BASE_PATH}/migration-check`), [request])
   const saveSettings = useCallback((enabled: boolean) => request<NativeDirectoryOverview>(`${BASE_PATH}/settings`, "POST", { enabled }), [request])
   const saveMapping = useCallback((mapping: NativeDirectoryMappingRequest, id?: number) => request<NativeDirectoryMapping>(id ? `${BASE_PATH}/${id}` : BASE_PATH, id ? "PUT" : "POST", mapping), [request])
   const deleteMapping = useCallback((id: number) => request<null>(`${BASE_PATH}/${id}`, "DELETE"), [request])
@@ -62,6 +64,7 @@ export function useNativeDirectoryHandle() {
 
   return useMemo(() => ({
     getOverview,
+    getMigrationCheck,
     saveSettings,
     saveMapping,
     deleteMapping,
@@ -70,5 +73,5 @@ export function useNativeDirectoryHandle() {
     resolveConflict,
     getUsers,
     getVaults,
-  }), [getOverview, saveSettings, saveMapping, deleteMapping, runAction, getConflicts, resolveConflict, getUsers, getVaults])
+  }), [getOverview, getMigrationCheck, saveSettings, saveMapping, deleteMapping, runAction, getConflicts, resolveConflict, getUsers, getVaults])
 }

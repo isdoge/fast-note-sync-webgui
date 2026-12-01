@@ -9,7 +9,7 @@ import zhTW from "@/i18n/locales/zh-TW"
 import type { NativeDirectoryMapping } from "@/lib/types/native-directory"
 
 const mocks = vi.hoisted(() => ({
-  getOverview: vi.fn(), saveSettings: vi.fn(), saveMapping: vi.fn(), deleteMapping: vi.fn(), runAction: vi.fn(), getConflicts: vi.fn(), resolveConflict: vi.fn(), getUsers: vi.fn(), getVaults: vi.fn(),
+  getOverview: vi.fn(), getMigrationCheck: vi.fn(), saveSettings: vi.fn(), saveMapping: vi.fn(), deleteMapping: vi.fn(), runAction: vi.fn(), getConflicts: vi.fn(), resolveConflict: vi.fn(), getUsers: vi.fn(), getVaults: vi.fn(),
 }))
 
 const translate = (key: string, options?: Record<string, unknown>) => {
@@ -44,6 +44,7 @@ describe("NativeDirectorySettings", () => {
     vi.stubGlobal("localStorage", { getItem: vi.fn(() => "test-token"), setItem: vi.fn(), removeItem: vi.fn(), clear: vi.fn() })
     vi.clearAllMocks()
     mocks.getOverview.mockResolvedValue(overview)
+    mocks.getMigrationCheck.mockResolvedValue({ onlineLegacyClients: [], candidates: [], scanTruncated: false })
     mocks.saveSettings.mockResolvedValue({ ...overview, enabled: true })
     mocks.runAction.mockResolvedValue({ action: "enable", mapping })
     mocks.deleteMapping.mockResolvedValue(null)
@@ -192,5 +193,108 @@ describe("NativeDirectorySettings", () => {
     fireEvent.click(toggle)
     expect(toggle).toHaveAttribute("aria-expanded", "true")
     expect(screen.getByText(/旧版 CLI 服务与残留清理建议/)).toBeInTheDocument()
+  })
+
+  it("shows live legacy CLI warning and fills mapping form from detected candidates", async () => {
+    mocks.getUsers.mockResolvedValue([{ uid: 2, username: "doge" }])
+    mocks.getVaults.mockResolvedValue([{ id: "3", vault: "legacy" }])
+    mocks.getMigrationCheck.mockResolvedValue({
+      onlineLegacyClients: [
+        { uid: "2", clientName: "nas-cli", clientType: "fns-cli", clientVersion: "1.4.2", remoteAddr: "127.0.0.1:45122", tokenId: 9, startTime: "2026-12-01T10:00:00Z" },
+      ],
+      candidates: [
+        { root: "/srv/notes", relativePath: "legacy/vault", path: "/srv/notes/legacy/vault", hasStateFile: true, alreadyAdopted: false },
+      ],
+      scanTruncated: false,
+    })
+
+    setup()
+    expect(await screen.findByText(/检测到 1 个旧版 FastNodeSync-CLI 正在连接/)).toBeInTheDocument()
+    expect(screen.getByText(/nas-cli \(fns-cli 1.4.2\)/)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole("button", { name: /从旧版 FastNodeSync-CLI 迁移与处置引导/ }))
+    expect(screen.getByText("/srv/notes/legacy/vault")).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "填入映射表单" }))
+
+    expect(await screen.findByLabelText("映射名称")).toHaveValue("vault")
+    expect(screen.getByLabelText("根目录下的相对路径")).toHaveValue("legacy/vault")
+    expect(screen.getByRole("checkbox", { name: "启用此映射" })).not.toBeChecked()
+  })
+
+  it("parses pasted legacy config.yaml locally without retaining secrets and pre-fills form", async () => {
+    mocks.getUsers.mockResolvedValue([{ uid: 2, username: "doge" }])
+    mocks.getVaults.mockResolvedValue([{ id: "8", vault: "doge" }])
+    mocks.saveMapping.mockResolvedValue({ ...mapping, id: 12 })
+
+    setup()
+    fireEvent.click(await screen.findByRole("button", { name: /从旧版 FastNodeSync-CLI 迁移与处置引导/ }))
+    const yamlBox = screen.getByLabelText(/粘贴旧版 FastNodeSync-CLI 的 config\.yaml/)
+    fireEvent.change(yamlBox, {
+      target: {
+        value: [
+          "server:",
+          "  vault: doge",
+          "  token: top-secret-should-not-remain",
+          "sync:",
+          "  watch_path: /srv/notes/doge-vault",
+          "  sync_notes: true",
+          "  sync_files: false",
+          "  sync_config: true",
+          "  exclude_patterns:",
+          "    - \".trash/**\"",
+        ].join("\n"),
+      },
+    })
+    fireEvent.click(screen.getByRole("button", { name: "解析并预填表单" }))
+
+    expect(yamlBox).toHaveValue("")
+    expect(document.body.textContent).not.toContain("top-secret-should-not-remain")
+    expect(screen.getByText(/自动忽略敏感凭据/)).toBeInTheDocument()
+    expect(await screen.findByLabelText("映射名称")).toHaveValue("doge")
+    expect(screen.getByLabelText("根目录下的相对路径")).toHaveValue("doge-vault")
+    await waitFor(() => expect(mocks.getVaults).toHaveBeenCalledWith(2))
+    await waitFor(() => expect(screen.getByRole("button", { name: "保存" })).not.toBeDisabled())
+    fireEvent.click(screen.getByRole("button", { name: "保存" }))
+    await waitFor(() => {
+      expect(mocks.saveMapping).toHaveBeenCalledWith(expect.objectContaining({
+        name: "doge",
+        uid: 2,
+        vaultId: 8,
+        root: "/srv/notes",
+        relativePath: "doge-vault",
+        mode: "readonly",
+        enabled: false,
+        includeNotes: true,
+        includeAttachments: false,
+        includeSettings: true,
+        excludePatterns: [".trash/**"],
+      }), undefined)
+    })
+  })
+
+  it("expands CLI quick reference with dynamic mapping values and copies agent snippet without secrets", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } })
+    mocks.getOverview.mockResolvedValue({
+      ...overview,
+      mappings: [{ ...mapping, vaultName: "doge" }],
+    })
+
+    setup()
+    const cliToggle = await screen.findByRole("button", { name: /命令行与本地智能体调用速查/ })
+    expect(cliToggle).toHaveAttribute("aria-expanded", "false")
+    fireEvent.click(cliToggle)
+    expect(cliToggle).toHaveAttribute("aria-expanded", "true")
+
+    expect(screen.getByText(/fast-note-sync-service native-dir --json scan --id 7/)).toBeInTheDocument()
+    expect(screen.getByText(/note get --vault "doge"/)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole("button", { name: "一键复制给智能体" }))
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1))
+    const copied = writeText.mock.calls[0][0] as string
+    expect(copied).toContain("fast-note-sync-service native-dir --json status")
+    expect(copied).toContain("<YOUR_ADMIN_API_TOKEN>")
+    expect(copied).toContain("/api/mcp")
+    expect(copied).not.toContain("test-token")
   })
 })

@@ -16,6 +16,7 @@ describe("useNativeDirectoryHandle", () => {
     await result.current.getVaults(42)
     await result.current.runAction(7, "scan")
     await result.current.resolveConflict(7, 11, "keep_both")
+    await result.current.getMigrationCheck()
     const calls = vi.mocked(fetch).mock.calls
     expect(new URL(calls[0][0] as string).pathname).toBe("/api/admin/native-directories/vaults")
     expect(new URL(calls[0][0] as string).searchParams.get("uid")).toBe("42")
@@ -23,6 +24,7 @@ describe("useNativeDirectoryHandle", () => {
     expect(JSON.parse(calls[1][1]?.body as string)).toEqual({ action: "scan" })
     expect(calls[2][0]).toContain("/api/admin/native-directories/7/conflicts/11/actions")
     expect(JSON.parse(calls[2][1]?.body as string)).toEqual({ action: "keep_both" })
+    expect(new URL(calls[3][0] as string).pathname).toBe("/api/admin/native-directories/migration-check")
     expect(calls[0][1]?.headers).toMatchObject({ Authorization: "Bearer test-token" })
   })
 

@@ -84,3 +84,39 @@ export interface NativeDirectoryConflict {
   state: "pending" | "resolved" | "skipped"
   createdAt: string
 }
+
+export interface NativeDirectoryLegacyClient {
+  uid: string
+  clientName: string
+  clientType: string
+  clientVersion: string
+  remoteAddr: string
+  tokenId: number
+  startTime: string
+}
+
+export interface NativeDirectoryLegacyCandidate {
+  root: string
+  relativePath: string
+  path: string
+  hasStateFile: boolean
+  alreadyAdopted: boolean
+}
+
+export interface NativeDirectoryMigrationCheck {
+  onlineLegacyClients: NativeDirectoryLegacyClient[]
+  candidates: NativeDirectoryLegacyCandidate[]
+  scanTruncated: boolean
+}
+
+export interface NativeDirectoryMappingDraft {
+  name?: string
+  vaultNameHint?: string
+  root?: string
+  relativePath?: string
+  includeNotes?: boolean
+  includeAttachments?: boolean
+  includeSettings?: boolean
+  excludePatterns?: string[]
+}
+

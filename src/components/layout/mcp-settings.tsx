@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { useTranslation } from "react-i18next"
-import { AlertCircle, Check, Copy, Info, KeyRound, Loader2, Plug, RefreshCw, Save, ShieldCheck } from "lucide-react"
+import { AlertCircle, Check, Copy, KeyRound, Loader2, Plug, RefreshCw, Save } from "lucide-react"
 import { useMcpConfigHandle } from "@/components/api-handle/mcp-config-handle"
 import { toast } from "@/components/common/Toast"
 import { Badge } from "@/components/ui/badge"
@@ -8,39 +8,9 @@ import { Button } from "@/components/ui/button"
 import { Checkbox } from "@/components/ui/checkbox"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
+import env from "@/env"
+import { copyText } from "@/lib/utils/clipboard"
 import type { AdminMCPConfig } from "@/lib/types/mcp-config"
-
-async function copyText(text: string): Promise<boolean> {
-  if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
-    try {
-      await navigator.clipboard.writeText(text)
-      return true
-    } catch {
-      // Fallback below for non-HTTPS origins or restricted clipboard contexts.
-    }
-  }
-  if (typeof document === "undefined") return false
-  const textarea = document.createElement("textarea")
-  textarea.value = text
-  textarea.setAttribute("readonly", "")
-  textarea.style.position = "fixed"
-  textarea.style.opacity = "0"
-  document.body.appendChild(textarea)
-  textarea.select()
-  let copied = false
-  try {
-    copied = document.execCommand("copy")
-  } catch {
-    copied = false
-  } finally {
-    document.body.removeChild(textarea)
-  }
-  return copied
-}
-
-function formatList(items: string[], emptyText: string) {
-  return items.length > 0 ? items.join(", ") : emptyText
-}
 
 export function McpSettings() {
   const { t } = useTranslation()
@@ -129,20 +99,12 @@ export function McpSettings() {
   }
 
   const originFallback = typeof window !== "undefined" ? window.location.origin : ""
-  const baseUrl = (config?.extApiUrl || originFallback).replace(/\/+$/, "")
+  const baseUrl = (config?.extApiUrl || env.API_URL || originFallback).replace(/\/+$/, "")
   const streamableEndpoint = `${baseUrl}/api/mcp`
   const sseEndpoint = `${baseUrl}/api/mcp/sse`
-  const oauth = config?.oauth
-
-  const subjectSummary = oauth
-    ? `${oauth.subjectMapping.mode} (${oauth.subjectMapping.claim}${oauth.subjectMapping.fixedUid > 0 ? `, uid #${oauth.subjectMapping.fixedUid}` : ""})`
-    : "-"
-  const stytchSummary = oauth?.stytch.enabled
-    ? `${oauth.stytch.kind || "consumer"} · ${oauth.stytch.domain || "-"} · ${oauth.stytch.secretConfigured ? t("ui.mcp.oauth.secretConfigured") : t("ui.mcp.oauth.secretUnset")}`
-    : t("ui.mcp.oauth.disabled")
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <div className="flex items-start justify-between gap-3">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">
@@ -271,98 +233,6 @@ export function McpSettings() {
               <span>{t("ui.mcp.tokenGuideDesc")}</span>
             </div>
           </div>
-
-          {oauth && (
-            <div className="rounded-xl border bg-background/60 p-4 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <ShieldCheck className="h-4 w-4 text-primary" />
-                  <h3 className="font-semibold text-sm">{t("ui.mcp.oauth.title")}</h3>
-                </div>
-                <Badge variant={oauth.enabled ? "outline" : "secondary"}>
-                  {oauth.enabled ? t("ui.mcp.oauth.enabled") : t("ui.mcp.oauth.disabled")}
-                </Badge>
-              </div>
-              <p className="flex items-start gap-1.5 text-xs text-muted-foreground">
-                <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-                <span>{t("ui.mcp.oauth.readOnlyHelp")}</span>
-              </p>
-
-              <dl className="grid gap-2 text-xs sm:grid-cols-2 lg:grid-cols-3">
-                <div className="rounded-lg bg-muted/40 p-2.5">
-                  <dt className="text-muted-foreground">{t("ui.mcp.oauth.allowStaticToken")}</dt>
-                  <dd className="mt-0.5 font-medium text-foreground">
-                    {oauth.allowStaticFnsToken ? t("ui.mcp.oauth.allowed") : t("ui.mcp.oauth.disallowed")}
-                  </dd>
-                </div>
-                <div className="rounded-lg bg-muted/40 p-2.5">
-                  <dt className="text-muted-foreground">{t("ui.mcp.oauth.vaults")}</dt>
-                  <dd className="mt-0.5 break-all font-medium text-foreground">
-                    {formatList(oauth.vaults, t("ui.mcp.oauth.allVaults"))}
-                  </dd>
-                </div>
-                <div className="rounded-lg bg-muted/40 p-2.5">
-                  <dt className="text-muted-foreground">{t("ui.mcp.oauth.defaultVault")}</dt>
-                  <dd className="mt-0.5 break-all font-medium text-foreground">{oauth.defaultVaultName || "-"}</dd>
-                </div>
-                <div className="rounded-lg bg-muted/40 p-2.5">
-                  <dt className="text-muted-foreground">{t("ui.mcp.oauth.defaultClient")}</dt>
-                  <dd className="mt-0.5 break-all font-medium text-foreground">
-                    {oauth.defaultClientName || oauth.defaultClient || "-"}
-                  </dd>
-                </div>
-                <div className="rounded-lg bg-muted/40 p-2.5">
-                  <dt className="text-muted-foreground">{t("ui.mcp.oauth.subjectMapping")}</dt>
-                  <dd className="mt-0.5 break-all font-mono text-foreground">{subjectSummary}</dd>
-                </div>
-                <div className="rounded-lg bg-muted/40 p-2.5">
-                  <dt className="text-muted-foreground">{t("ui.mcp.oauth.stytch")}</dt>
-                  <dd className="mt-0.5 break-all font-medium text-foreground">{stytchSummary}</dd>
-                </div>
-
-                {oauth.enabled && (
-                  <>
-                    <div className="rounded-lg bg-muted/40 p-2.5">
-                      <dt className="text-muted-foreground">{t("ui.mcp.oauth.resourceName")}</dt>
-                      <dd className="mt-0.5 break-all font-medium text-foreground">{oauth.resourceName || "-"}</dd>
-                    </div>
-                    <div className="rounded-lg bg-muted/40 p-2.5 sm:col-span-2">
-                      <dt className="text-muted-foreground">{t("ui.mcp.oauth.resource")}</dt>
-                      <dd className="mt-0.5 break-all font-mono text-foreground">{oauth.resource || "-"}</dd>
-                    </div>
-                    <div className="rounded-lg bg-muted/40 p-2.5">
-                      <dt className="text-muted-foreground">{t("ui.mcp.oauth.issuer")}</dt>
-                      <dd className="mt-0.5 break-all font-mono text-foreground">{oauth.issuer || "-"}</dd>
-                    </div>
-                    <div className="rounded-lg bg-muted/40 p-2.5 sm:col-span-2">
-                      <dt className="text-muted-foreground">{t("ui.mcp.oauth.authorizationServers")}</dt>
-                      <dd className="mt-0.5 break-all font-mono text-foreground">
-                        {formatList(oauth.authorizationServers, "-")}
-                      </dd>
-                    </div>
-                    {oauth.defaultFnsScope && (
-                      <div className="rounded-lg bg-muted/40 p-2.5">
-                        <dt className="text-muted-foreground">{t("ui.mcp.oauth.defaultFnsScope")}</dt>
-                        <dd className="mt-0.5 break-all font-mono text-foreground">{oauth.defaultFnsScope}</dd>
-                      </div>
-                    )}
-                    <div className="rounded-lg bg-muted/40 p-2.5">
-                      <dt className="text-muted-foreground">{t("ui.mcp.oauth.scopesSupported")}</dt>
-                      <dd className="mt-0.5 break-all font-mono text-foreground">
-                        {formatList(oauth.scopesSupported, "-")}
-                      </dd>
-                    </div>
-                    <div className="rounded-lg bg-muted/40 p-2.5">
-                      <dt className="text-muted-foreground">{t("ui.mcp.oauth.requiredScopes")}</dt>
-                      <dd className="mt-0.5 break-all font-mono text-foreground">
-                        {formatList(oauth.requiredScopes, "-")}
-                      </dd>
-                    </div>
-                  </>
-                )}
-              </dl>
-            </div>
-          )}
         </>
       )}
     </div>

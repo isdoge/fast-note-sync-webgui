@@ -84,25 +84,21 @@ describe("McpSettings", () => {
     mocks.getConfig.mockResolvedValue(baseConfig)
   })
 
-  it("renders endpoints and disabled read-only OAuth summary safely", async () => {
+  it("renders endpoints and token guide without read-only OAuth summary", async () => {
     render(<McpSettings />)
     expect(await screen.findByText("https://notes.example.test/api/mcp")).toBeInTheDocument()
     expect(screen.getByText("https://notes.example.test/api/mcp/sse")).toBeInTheDocument()
-    expect(screen.getByText("不限制（全部库）")).toBeInTheDocument()
-    expect(screen.getAllByText("未启用").length).toBeGreaterThanOrEqual(2)
+    expect(screen.getByText(/p:mcp/)).toBeInTheDocument()
+    expect(screen.queryByText(/OAuth 状态/)).not.toBeInTheDocument()
     expect(screen.queryByText("secretConfigured")).not.toBeInTheDocument()
   })
 
-  it("renders full non-sensitive OAuth details when OAuth and Stytch are enabled", async () => {
+  it("still omits OAuth card even when server reports OAuth enabled", async () => {
     mocks.getConfig.mockResolvedValue(fullOAuthConfig)
     render(<McpSettings />)
-    expect(await screen.findByText("My Vault MCP")).toBeInTheDocument()
-    expect(screen.getAllByText("https://notes.example.test/api/mcp").length).toBeGreaterThanOrEqual(2)
-    expect(screen.getAllByText("https://auth.example.test").length).toBeGreaterThanOrEqual(2)
-    expect(screen.getByText("doge, work")).toBeInTheDocument()
-    expect(screen.getByText("p:mcp n:*")).toBeInTheDocument()
-    expect(screen.getByText("b2b · auth.example.test · 已配置密钥")).toBeInTheDocument()
-    expect(screen.getByText("禁止")).toBeInTheDocument()
+    expect(await screen.findByText("https://notes.example.test/api/mcp")).toBeInTheDocument()
+    expect(screen.queryByText("My Vault MCP")).not.toBeInTheDocument()
+    expect(screen.queryByText("Stytch 集成")).not.toBeInTheDocument()
   })
 
   it("validates ssePingInterval client-side without calling updateConfig", async () => {
@@ -147,13 +143,17 @@ describe("McpSettings", () => {
     expect(mocks.toastSuccess).toHaveBeenLastCalledWith("MCP 设置已保存，部分参数需要服务重载后生效（约 5 秒内自动重载）")
   })
 
-  it("keeps all five locales aligned for ui.mcp.* and ui.settings.extensionsConfig", () => {
+  it("keeps all five locales aligned for ui.mcp.*, ui.extensions.*, and ui.settings.extensionsConfig", () => {
     const mcpKeys = Object.keys(zhCN).filter((key) => key.startsWith("ui.mcp.")).sort()
-    expect(mcpKeys.length).toBeGreaterThanOrEqual(40)
+    const extKeys = Object.keys(zhCN).filter((key) => key.startsWith("ui.extensions.")).sort()
+    expect(mcpKeys.length).toBeGreaterThanOrEqual(18)
+    expect(mcpKeys.some((key) => key.startsWith("ui.mcp.oauth."))).toBe(false)
+    expect(extKeys.length).toBeGreaterThanOrEqual(7)
     for (const dict of [en, ja, ko, zhTW]) {
       const record = dict as Record<string, string>
       expect(record["ui.settings.extensionsConfig"]).toBeTruthy()
       expect(Object.keys(dict).filter((key) => key.startsWith("ui.mcp.")).sort()).toEqual(mcpKeys)
+      expect(Object.keys(dict).filter((key) => key.startsWith("ui.extensions.")).sort()).toEqual(extKeys)
     }
   })
 })

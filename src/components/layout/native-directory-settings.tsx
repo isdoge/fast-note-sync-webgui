@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react"
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { useTranslation } from "react-i18next"
-import { AlertCircle, Check, ChevronDown, ChevronRight, FolderSync, Info, Loader2, Pause, Pencil, Play, Plus, RefreshCw, ScanSearch, ShieldAlert, Trash2, X } from "lucide-react"
+import { AlertCircle, AlertTriangle, Check, ChevronDown, ChevronRight, Copy, FolderSync, Info, Loader2, Pause, Pencil, Play, Plus, RefreshCw, ScanSearch, ShieldAlert, Terminal, Trash2, X } from "lucide-react"
 import { useNativeDirectoryHandle } from "@/components/api-handle/native-directory-handle"
 import { toast } from "@/components/common/Toast"
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog"
@@ -12,14 +12,17 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
+import env from "@/env"
 import { cn } from "@/lib/utils"
-import type { NativeDirectoryAction, NativeDirectoryConflict, NativeDirectoryConflictAction, NativeDirectoryMapping, NativeDirectoryMappingRequest, NativeDirectoryOverview, NativeDirectoryScanPreview, NativeDirectoryStatus } from "@/lib/types/native-directory"
+import { copyText } from "@/lib/utils/clipboard"
+import { matchAllowedRoot, parseLegacyCliConfig, suggestMappingName } from "@/lib/utils/legacy-cli-config"
+import type { NativeDirectoryAction, NativeDirectoryConflict, NativeDirectoryConflictAction, NativeDirectoryMapping, NativeDirectoryMappingDraft, NativeDirectoryMappingRequest, NativeDirectoryMigrationCheck, NativeDirectoryOverview, NativeDirectoryScanPreview, NativeDirectoryStatus } from "@/lib/types/native-directory"
 import type { UserInfo } from "@/lib/types/user"
 import type { VaultType } from "@/lib/types/vault"
 
 const ACTIVE_STATUSES: NativeDirectoryStatus[] = ["running", "scanning"]
 
-function MappingForm({ mapping, allowedRoots, onSaved, onCancel }: { mapping?: NativeDirectoryMapping; allowedRoots: string[]; onSaved: () => void; onCancel: () => void }) {
+function MappingForm({ mapping, draft, allowedRoots, onSaved, onCancel }: { mapping?: NativeDirectoryMapping; draft?: NativeDirectoryMappingDraft | null; allowedRoots: string[]; onSaved: () => void; onCancel: () => void }) {
   const { t } = useTranslation()
   const { saveMapping, getUsers, getVaults } = useNativeDirectoryHandle()
   const [users, setUsers] = useState<UserInfo[]>([])
@@ -29,48 +32,61 @@ function MappingForm({ mapping, allowedRoots, onSaved, onCancel }: { mapping?: N
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState("")
   const [form, setForm] = useState({
-    name: mapping?.name || "",
+    name: mapping?.name || draft?.name || "",
     uid: mapping?.uid ? String(mapping.uid) : "",
     vaultId: mapping?.vaultId ? String(mapping.vaultId) : "",
-    root: mapping?.root || (allowedRoots.length === 1 ? allowedRoots[0] : ""),
-    relativePath: mapping?.relativePath || "",
+    root: mapping?.root || draft?.root || (allowedRoots.length === 1 ? allowedRoots[0] : ""),
+    relativePath: mapping?.relativePath ?? draft?.relativePath ?? "",
     mode: mapping?.mode || "readonly",
-    includeNotes: mapping?.includeNotes ?? true,
-    includeAttachments: mapping?.includeAttachments ?? true,
+    includeNotes: mapping?.includeNotes ?? draft?.includeNotes ?? true,
+    includeAttachments: mapping?.includeAttachments ?? draft?.includeAttachments ?? true,
     includeFolders: mapping?.includeFolders ?? true,
-    includeSettings: mapping?.includeSettings ?? false,
-    excludePatterns: (mapping?.excludePatterns || []).join("\n"),
+    includeSettings: mapping?.includeSettings ?? draft?.includeSettings ?? false,
+    excludePatterns: (mapping?.excludePatterns || draft?.excludePatterns || []).join("\n"),
     enabled: mapping?.enabled ?? false,
   })
 
   useEffect(() => {
     let active = true
     getUsers().then((data) => {
-      if (active) setUsers(data)
+      if (!active) return
+      setUsers(data)
+      if (!mapping && draft && data.length === 1) {
+        setForm((current) => (current.uid ? current : { ...current, uid: String(data[0].uid) }))
+      }
     }).catch((reason: unknown) => {
       if (active) setError(reason instanceof Error ? reason.message : t("ui.nativeDirectory.form.loadUsersError"))
     }).finally(() => {
       if (active) setLoadingUsers(false)
     })
     return () => { active = false }
-  }, [getUsers, t])
+  }, [draft, getUsers, mapping, t])
 
   useEffect(() => {
     if (!form.uid) {
       setVaults([])
+      setLoadingVaults(false)
       return
     }
     let active = true
     setLoadingVaults(true)
     getVaults(Number(form.uid)).then((data) => {
-      if (active) setVaults(data)
+      if (!active) return
+      setVaults(data)
+      if (!mapping && draft?.vaultNameHint) {
+        const hint = draft.vaultNameHint.trim().toLowerCase()
+        const matched = data.find((vault) => vault.vault.trim().toLowerCase() === hint)
+        if (matched) {
+          setForm((current) => (current.vaultId ? current : { ...current, vaultId: String(matched.id) }))
+        }
+      }
     }).catch((reason: unknown) => {
       if (active) setError(reason instanceof Error ? reason.message : t("ui.nativeDirectory.form.loadVaultsError"))
     }).finally(() => {
       if (active) setLoadingVaults(false)
     })
     return () => { active = false }
-  }, [form.uid, getVaults, t])
+  }, [draft, form.uid, getVaults, mapping, t])
 
   const isLocked = Boolean(mapping?.initialized)
 
@@ -129,21 +145,21 @@ function MappingForm({ mapping, allowedRoots, onSaved, onCancel }: { mapping?: N
         </div>
         <div className="space-y-2">
           <Label>{t("ui.nativeDirectory.form.user")}</Label>
-          <Select value={form.uid} onValueChange={(value) => setForm((current) => ({ ...current, uid: value, vaultId: "" }))} disabled={loadingUsers || isLocked}>
+          <Select value={form.uid} onValueChange={(value) => { if (!value) return; setForm((current) => ({ ...current, uid: value, vaultId: "" })) }} disabled={loadingUsers || isLocked}>
             <SelectTrigger><SelectValue placeholder={t(loadingUsers ? "ui.common.loading" : "ui.nativeDirectory.form.selectUser")} /></SelectTrigger>
             <SelectContent>{users.map((user) => <SelectItem key={user.uid} value={String(user.uid)}>{user.username} (#{user.uid})</SelectItem>)}</SelectContent>
           </Select>
         </div>
         <div className="space-y-2">
           <Label>{t("ui.nativeDirectory.form.vault")}</Label>
-          <Select value={form.vaultId} onValueChange={(value) => update("vaultId", value)} disabled={!form.uid || loadingVaults || isLocked}>
+          <Select value={form.vaultId} onValueChange={(value) => { if (!value) return; update("vaultId", value) }} disabled={!form.uid || loadingVaults || isLocked}>
             <SelectTrigger><SelectValue placeholder={t(loadingVaults ? "ui.common.loading" : "ui.nativeDirectory.form.selectVault")} /></SelectTrigger>
             <SelectContent>{vaults.map((vault) => <SelectItem key={vault.id} value={String(vault.id)}>{vault.vault}</SelectItem>)}</SelectContent>
           </Select>
         </div>
         <div className="space-y-2">
           <Label>{t("ui.nativeDirectory.form.allowedRoot")}</Label>
-          <Select value={form.root} onValueChange={(value) => update("root", value)} disabled={allowedRoots.length === 0 || isLocked}>
+          <Select value={form.root} onValueChange={(value) => { if (!value) return; update("root", value) }} disabled={allowedRoots.length === 0 || isLocked}>
             <SelectTrigger><SelectValue placeholder={t("ui.nativeDirectory.form.selectRoot")} /></SelectTrigger>
             <SelectContent>{allowedRoots.map((root) => <SelectItem key={root} value={root}>{root}</SelectItem>)}</SelectContent>
           </Select>
@@ -212,12 +228,14 @@ function ScanPreviewDialog({ preview, onClose }: { preview: NativeDirectoryScanP
 
 export function NativeDirectorySettings() {
   const { t } = useTranslation()
-  const { getOverview, saveSettings, deleteMapping, runAction: requestAction, getConflicts, resolveConflict: requestConflictResolution } = useNativeDirectoryHandle()
+  const { getOverview, getMigrationCheck, saveSettings, deleteMapping, runAction: requestAction, getConflicts, resolveConflict: requestConflictResolution } = useNativeDirectoryHandle()
   const [overview, setOverview] = useState<NativeDirectoryOverview>({ enabled: false, allowedRoots: [], mappings: [] })
+  const [migrationCheck, setMigrationCheck] = useState<NativeDirectoryMigrationCheck | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState("")
   const [savingSettings, setSavingSettings] = useState(false)
   const [formMapping, setFormMapping] = useState<NativeDirectoryMapping | null | undefined>(undefined)
+  const [formDraft, setFormDraft] = useState<NativeDirectoryMappingDraft | null>(null)
   const [busy, setBusy] = useState<Record<string, boolean>>({})
   const [preview, setPreview] = useState<NativeDirectoryScanPreview | null>(null)
   const [adoptId, setAdoptId] = useState<number | null>(null)
@@ -227,18 +245,38 @@ export function NativeDirectorySettings() {
   const [loadingConflicts, setLoadingConflicts] = useState(false)
   const [conflictAction, setConflictAction] = useState<{ conflict: NativeDirectoryConflict; action: NativeDirectoryConflictAction } | null>(null)
   const [migrationOpen, setMigrationOpen] = useState(false)
+  const [legacyYaml, setLegacyYaml] = useState("")
+  const [yamlFeedback, setYamlFeedback] = useState<{ kind: "info" | "warn"; text: string } | null>(null)
+  const [cliGuideOpen, setCliGuideOpen] = useState(false)
+  const [copiedKey, setCopiedKey] = useState<string | null>(null)
+  const copyTimerRef = useRef<number | null>(null)
+
+  useEffect(() => () => {
+    if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current)
+  }, [])
+
   const loadOverview = useCallback(async (initial = false) => {
     if (initial) setLoading(true)
     try {
-      const data = await getOverview()
+      const [data, check] = await Promise.all([
+        getOverview(),
+        getMigrationCheck().catch(() => null),
+      ])
       setOverview({ enabled: data.enabled ?? false, allowedRoots: data.allowedRoots || [], mappings: data.mappings || [] })
+      if (check) {
+        setMigrationCheck({
+          onlineLegacyClients: check.onlineLegacyClients || [],
+          candidates: check.candidates || [],
+          scanTruncated: Boolean(check.scanTruncated),
+        })
+      }
       setError("")
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : t("ui.nativeDirectory.loadError"))
     } finally {
       if (initial) setLoading(false)
     }
-  }, [getOverview, t])
+  }, [getMigrationCheck, getOverview, t])
 
   useEffect(() => { loadOverview(true) }, [loadOverview])
 
@@ -324,6 +362,107 @@ export function NativeDirectorySettings() {
   const formatTime = (value?: number | string) => value ? new Date(value).toLocaleString() : t("ui.common.never")
   const hash = (value: string) => value ? (value.length > 20 ? `${value.slice(0, 8)}…${value.slice(-8)}` : value) : "-"
 
+  const handleCopy = async (key: string, value: string) => {
+    const ok = await copyText(value)
+    if (!ok) {
+      toast.error(t("ui.nativeDirectory.cliGuide.copyFailed"))
+      return
+    }
+    setCopiedKey(key)
+    if (copyTimerRef.current !== null) window.clearTimeout(copyTimerRef.current)
+    copyTimerRef.current = window.setTimeout(() => setCopiedKey(null), 1500)
+    toast.success(t("ui.common.copied"))
+  }
+
+  const openNewFormWithDraft = (draft: NativeDirectoryMappingDraft | null) => {
+    setFormDraft(draft)
+    setFormMapping(null)
+  }
+
+  const applyCandidate = (candidate: { root: string; relativePath: string; path: string }) => {
+    openNewFormWithDraft({
+      name: suggestMappingName(undefined, candidate.relativePath, candidate.path),
+      root: candidate.root,
+      relativePath: candidate.relativePath,
+    })
+    setYamlFeedback({ kind: "info", text: t("ui.nativeDirectory.migration.candidateApplied", { path: candidate.path }) })
+  }
+
+  const parseAndPrefillYaml = () => {
+    const parsed = parseLegacyCliConfig(legacyYaml)
+    if (!parsed.hasAnyField) {
+      setYamlFeedback({ kind: "warn", text: t("ui.nativeDirectory.migration.yamlEmpty") })
+      return
+    }
+    const matched = parsed.watchPath ? matchAllowedRoot(parsed.watchPath, overview.allowedRoots) : null
+    openNewFormWithDraft({
+      name: suggestMappingName(parsed.vaultName, matched?.relativePath, parsed.watchPath),
+      vaultNameHint: parsed.vaultName,
+      root: matched?.root || (overview.allowedRoots.length === 1 ? overview.allowedRoots[0] : undefined),
+      relativePath: matched?.relativePath,
+      includeNotes: parsed.includeNotes,
+      includeAttachments: parsed.includeAttachments,
+      includeSettings: parsed.includeSettings,
+      excludePatterns: parsed.excludePatterns,
+    })
+    setLegacyYaml("")
+    if (parsed.watchPath && !matched) {
+      setYamlFeedback({
+        kind: "warn",
+        text: t("ui.nativeDirectory.migration.yamlPathUnmatched", { watchPath: parsed.watchPath }),
+      })
+      return
+    }
+    setYamlFeedback({
+      kind: "info",
+      text: parsed.ignoredSecrets
+        ? t("ui.nativeDirectory.migration.yamlAppliedSecretsIgnored")
+        : t("ui.nativeDirectory.migration.yamlApplied"),
+    })
+  }
+
+  const onlineLegacyClients = migrationCheck?.onlineLegacyClients || []
+  const legacyCandidates = migrationCheck?.candidates || []
+  const serverBaseUrl = (env.API_URL || (typeof window !== "undefined" ? window.location.origin : "")).replace(/\/+$/, "") || "<YOUR_SERVER_URL>"
+  const firstMapping = overview.mappings[0]
+  const exampleMappingId = firstMapping ? String(firstMapping.id) : "<MAPPING_ID>"
+  const exampleVaultName = firstMapping?.vaultName || "<VAULT_NAME>"
+  const cliCommandBlock = [
+    `export FNS_SERVER="${serverBaseUrl}"`,
+    `export FNS_TOKEN="<YOUR_ADMIN_API_TOKEN>"`,
+    ``,
+    `# ${t("ui.nativeDirectory.cliGuide.mgmtComment")}`,
+    `fast-note-sync-service native-dir --json status`,
+    `fast-note-sync-service native-dir --json scan --id ${exampleMappingId}`,
+    `fast-note-sync-service native-dir --json adopt --id ${exampleMappingId}`,
+    `fast-note-sync-service native-dir --json enable --id ${exampleMappingId}`,
+    `fast-note-sync-service native-dir --json disable --id ${exampleMappingId}`,
+    `fast-note-sync-service native-dir --json rescan --id ${exampleMappingId}`,
+    `fast-note-sync-service native-dir --json pause --id ${exampleMappingId}`,
+    `fast-note-sync-service native-dir --json resume --id ${exampleMappingId}`,
+    `fast-note-sync-service native-dir --json conflicts --id ${exampleMappingId}`,
+    `fast-note-sync-service native-dir --json resolve --id ${exampleMappingId} --conflict <CONFLICT_ID> --action keep_server`,
+    ``,
+    `# ${t("ui.nativeDirectory.cliGuide.ioComment")}`,
+    `fast-note-sync-service native-dir note get --vault "${exampleVaultName}" --path "inbox/todo.md" --out ./todo.md`,
+    `fast-note-sync-service native-dir note put --vault "${exampleVaultName}" --path "inbox/todo.md" --file ./todo.md`,
+    `fast-note-sync-service native-dir file get --vault "${exampleVaultName}" --path "assets/pic.png" --out ./pic.png`,
+    `fast-note-sync-service native-dir file put --vault "${exampleVaultName}" --path "assets/pic.png" --file ./pic.png`,
+  ].join("\n")
+
+  const agentPromptText = [
+    t("ui.nativeDirectory.cliGuide.agentHeader"),
+    `- ${t("ui.nativeDirectory.cliGuide.boundaryLocal")}${firstMapping ? ` (${firstMapping.path})` : ""}`,
+    `- ${t("ui.nativeDirectory.cliGuide.boundaryMcp", { url: `${serverBaseUrl}/api/mcp` })}`,
+    `- ${t("ui.nativeDirectory.cliGuide.boundaryCli")}`,
+    ``,
+    t("ui.nativeDirectory.cliGuide.tokenNote"),
+    ``,
+    "```bash",
+    cliCommandBlock,
+    "```",
+  ].join("\n")
+
   if (loading) return <div className="flex justify-center py-16 text-muted-foreground"><Loader2 className="mr-2 h-5 w-5 animate-spin" />{t("ui.common.loading")}</div>
 
   return <div className="space-y-5">
@@ -332,6 +471,13 @@ export function NativeDirectorySettings() {
       <Button variant="ghost" size="icon" onClick={() => loadOverview()} disabled={loading} aria-label={t("ui.common.refresh")}><RefreshCw className="h-4 w-4" /></Button>
     </div>
     {error && <div role="alert" className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /><span className="whitespace-pre-wrap">{error}</span><Button variant="link" className="ml-auto h-auto p-0" onClick={() => loadOverview(true)}>{t("ui.common.retry")}</Button></div>}
+    {onlineLegacyClients.length > 0 && <div role="alert" className="space-y-2 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-amber-800 dark:text-amber-200">
+      <div className="flex items-center gap-2 font-semibold"><AlertTriangle className="h-4 w-4 shrink-0" /><span>{t("ui.nativeDirectory.migration.onlineWarningTitle", { count: onlineLegacyClients.length })}</span></div>
+      <p>{t("ui.nativeDirectory.migration.onlineWarningDesc")}</p>
+      <ul className="space-y-1 font-mono">
+        {onlineLegacyClients.map((client, idx) => <li key={`${client.uid}-${client.tokenId}-${idx}`}>{client.clientName || client.clientType} ({client.clientType} {client.clientVersion || "-"}) · {client.remoteAddr || "-"} · token #{client.tokenId}</li>)}
+      </ul>
+    </div>}
     <div className="rounded-xl border bg-background/60 p-4 space-y-3">
       <div className="flex items-center gap-2"><Checkbox id="native-global-enabled" checked={overview.enabled} onCheckedChange={(checked) => setOverview((current) => ({ ...current, enabled: Boolean(checked) }))} /><Label htmlFor="native-global-enabled" className="font-medium">{t("ui.nativeDirectory.globalEnabled")}</Label></div>
       <p className="text-xs text-muted-foreground">{t("ui.nativeDirectory.globalHelp")}</p>
@@ -343,8 +489,36 @@ export function NativeDirectorySettings() {
         <span className="flex items-center gap-2"><Info className="h-4 w-4 text-primary" />{t("ui.nativeDirectory.migration.title")}</span>
         {migrationOpen ? <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" /> : <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />}
       </button>
-      {migrationOpen && <div className="space-y-2 border-t px-4 py-3 text-xs text-muted-foreground">
+      {migrationOpen && <div className="space-y-3 border-t px-4 py-3 text-xs text-muted-foreground">
         <p>{t("ui.nativeDirectory.migration.subtitle")}</p>
+        <div className="rounded-lg border border-border/60 bg-muted/30 p-3 space-y-2">
+          <div className="font-medium text-foreground">{t("ui.nativeDirectory.migration.detectStatusTitle")}</div>
+          {onlineLegacyClients.length === 0 ? <p className="text-emerald-700 dark:text-emerald-300">{t("ui.nativeDirectory.migration.noOnlineClients")}</p> : <p className="text-amber-700 dark:text-amber-300">{t("ui.nativeDirectory.migration.onlineWarningDesc")}</p>}
+          {legacyCandidates.length === 0 ? <p>{t("ui.nativeDirectory.migration.noCandidates")}</p> : <div className="space-y-2">
+            <div className="font-medium text-foreground">{t("ui.nativeDirectory.migration.candidatesTitle")}</div>
+            {legacyCandidates.map((candidate) => <div key={candidate.path} className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-background/80 p-2">
+              <div className="min-w-0 space-y-0.5">
+                <div className="break-all font-mono text-foreground">{candidate.path}</div>
+                <div className="flex flex-wrap gap-1.5">
+                  <Badge variant="outline">.fns_state.json</Badge>
+                  {candidate.alreadyAdopted && <Badge variant="secondary">{t("ui.nativeDirectory.migration.alreadyAdopted")}</Badge>}
+                </div>
+              </div>
+              <Button type="button" size="sm" variant="outline" disabled={overview.allowedRoots.length === 0} onClick={() => applyCandidate(candidate)}>{t("ui.nativeDirectory.migration.useCandidate")}</Button>
+            </div>)}
+            {migrationCheck?.scanTruncated && <p className="text-amber-700 dark:text-amber-300">{t("ui.nativeDirectory.migration.scanTruncated")}</p>}
+          </div>}
+        </div>
+        <div className="rounded-lg border border-border/60 bg-muted/30 p-3 space-y-2">
+          <Label htmlFor="legacy-cli-yaml" className="text-xs font-medium text-foreground">{t("ui.nativeDirectory.migration.yamlLabel")}</Label>
+          <p>{t("ui.nativeDirectory.migration.yamlPrivacyHelp")}</p>
+          <Textarea id="legacy-cli-yaml" rows={5} value={legacyYaml} onChange={(event) => setLegacyYaml(event.target.value)} placeholder={t("ui.nativeDirectory.migration.yamlPlaceholder")} className="font-mono text-xs" />
+          <div className="flex flex-wrap items-center gap-2">
+            <Button type="button" size="sm" variant="secondary" disabled={!legacyYaml.trim() || overview.allowedRoots.length === 0} onClick={parseAndPrefillYaml}>{t("ui.nativeDirectory.migration.yamlParseButton")}</Button>
+            {legacyYaml && <Button type="button" size="sm" variant="ghost" onClick={() => setLegacyYaml("")}>{t("ui.common.cancel")}</Button>}
+          </div>
+          {yamlFeedback && <p role="status" className={cn("rounded-md p-2 text-xs", yamlFeedback.kind === "warn" ? "border border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300" : "border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300")}>{yamlFeedback.text}</p>}
+        </div>
         <ol className="space-y-1.5 text-foreground/90">
           <li>{t("ui.nativeDirectory.migration.step1")}</li>
           <li>{t("ui.nativeDirectory.migration.step2")}</li>
@@ -357,10 +531,10 @@ export function NativeDirectorySettings() {
         </div>
       </div>}
     </div>
-    <div className="flex items-center justify-between"><h3 className="font-semibold">{t("ui.nativeDirectory.mappings")}</h3><Button size="sm" disabled={overview.allowedRoots.length === 0} onClick={() => setFormMapping(null)}><Plus className="mr-2 h-4 w-4" />{t("ui.common.add")}</Button></div>
-    {formMapping !== undefined && <MappingForm key={formMapping?.id ?? "new"} mapping={formMapping ?? undefined} allowedRoots={overview.allowedRoots} onSaved={() => { setFormMapping(undefined); void loadOverview() }} onCancel={() => setFormMapping(undefined)} />}
+    <div className="flex items-center justify-between"><h3 className="font-semibold">{t("ui.nativeDirectory.mappings")}</h3><Button size="sm" disabled={overview.allowedRoots.length === 0} onClick={() => openNewFormWithDraft(null)}><Plus className="mr-2 h-4 w-4" />{t("ui.common.add")}</Button></div>
+    {formMapping !== undefined && <MappingForm key={formMapping?.id ?? (formDraft ? JSON.stringify(formDraft) : "new")} mapping={formMapping ?? undefined} draft={formDraft} allowedRoots={overview.allowedRoots} onSaved={() => { setFormMapping(undefined); setFormDraft(null); void loadOverview() }} onCancel={() => { setFormMapping(undefined); setFormDraft(null) }} />}
     {overview.mappings.length === 0 ? <div className="rounded-xl border border-dashed py-10 text-center text-sm text-muted-foreground">{t("ui.nativeDirectory.empty")}</div> : <div className="space-y-3">{overview.mappings.map((mapping) => <div key={mapping.id} className="space-y-3 rounded-xl border bg-background/60 p-4">
-      <div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h4 className="font-semibold">{mapping.name}</h4><Badge variant={mapping.status === "error" ? "destructive" : mapping.status === "disabled" || mapping.status === "paused" ? "secondary" : "outline"}>{t(`ui.nativeDirectory.status.${mapping.status}`)}</Badge>{!mapping.initialized && <Badge variant="secondary">{t("ui.nativeDirectory.unadoptedBadge")}</Badge>}</div><p className="mt-1 break-all font-mono text-xs text-muted-foreground">{mapping.path}</p></div><div className="flex gap-1"><Button variant="ghost" size="icon" onClick={() => setFormMapping(mapping)} aria-label={t("ui.common.edit")}><Pencil className="h-4 w-4" /></Button><Button variant="ghost" size="icon" className="text-destructive" onClick={() => setDeleteId(mapping.id)} aria-label={t("ui.nativeDirectory.removeMapping")}><Trash2 className="h-4 w-4" /></Button></div></div>
+      <div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h4 className="font-semibold">{mapping.name}</h4><Badge variant={mapping.status === "error" ? "destructive" : mapping.status === "disabled" || mapping.status === "paused" ? "secondary" : "outline"}>{t(`ui.nativeDirectory.status.${mapping.status}`)}</Badge>{!mapping.initialized && <Badge variant="secondary">{t("ui.nativeDirectory.unadoptedBadge")}</Badge>}</div><p className="mt-1 break-all font-mono text-xs text-muted-foreground">{mapping.path}</p></div><div className="flex gap-1"><Button variant="ghost" size="icon" onClick={() => { setFormDraft(null); setFormMapping(mapping) }} aria-label={t("ui.common.edit")}><Pencil className="h-4 w-4" /></Button><Button variant="ghost" size="icon" className="text-destructive" onClick={() => setDeleteId(mapping.id)} aria-label={t("ui.nativeDirectory.removeMapping")}><Trash2 className="h-4 w-4" /></Button></div></div>
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground"><span>{userName(mapping.uid)}</span><span>{vaultName(mapping)}</span><span>{t(`ui.nativeDirectory.mode.${mapping.mode}`)}</span></div>
       <div className="grid grid-cols-3 gap-2 text-center text-sm"><div className="rounded-lg bg-muted/40 p-2"><div>{mapping.pendingCount}</div><div className="text-xs text-muted-foreground">{t("ui.nativeDirectory.pending")}</div></div><div className="rounded-lg bg-muted/40 p-2"><div>{mapping.failedCount}</div><div className="text-xs text-muted-foreground">{t("ui.nativeDirectory.failed")}</div></div><button className="rounded-lg bg-muted/40 p-2 hover:bg-muted" onClick={() => setConflictMapping(mapping)}><div>{mapping.conflictCount}</div><div className="text-xs text-muted-foreground">{t("ui.nativeDirectory.conflicts.title")}</div></button></div>
       <div className="grid gap-1 text-xs text-muted-foreground sm:grid-cols-2"><span>{t("ui.nativeDirectory.lastScan")}: {formatTime(mapping.lastScanAt)}</span><span>{t("ui.nativeDirectory.lastSync")}: {formatTime(mapping.lastSyncAt)}</span></div>
@@ -374,6 +548,32 @@ export function NativeDirectorySettings() {
         <Button variant="ghost" size="sm" onClick={() => setConflictMapping(mapping)}>{t("ui.nativeDirectory.conflicts.title")}<ChevronRight className="ml-1 h-3.5 w-3.5" /></Button>
       </div>
     </div>)}</div>}
+    <div className="rounded-xl border bg-background/60">
+      <button type="button" aria-expanded={cliGuideOpen} onClick={() => setCliGuideOpen((prev) => !prev)} className="flex w-full items-center justify-between gap-2 p-3 text-left text-sm font-medium hover:bg-muted/40">
+        <span className="flex items-center gap-2"><Terminal className="h-4 w-4 text-primary" />{t("ui.nativeDirectory.cliGuide.title")}</span>
+        {cliGuideOpen ? <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" /> : <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />}
+      </button>
+      {cliGuideOpen && <div className="space-y-3 border-t px-4 py-3 text-xs text-muted-foreground">
+        <p>{t("ui.nativeDirectory.cliGuide.subtitle")}</p>
+        <ul className="space-y-1 text-foreground/90">
+          <li>{t("ui.nativeDirectory.cliGuide.boundaryLocal")}{firstMapping ? ` (${firstMapping.path})` : ""}</li>
+          <li>{t("ui.nativeDirectory.cliGuide.boundaryMcp", { url: `${serverBaseUrl}/api/mcp` })}</li>
+          <li>{t("ui.nativeDirectory.cliGuide.boundaryCli")}</li>
+        </ul>
+        <p className="rounded-md bg-muted/40 p-2 text-foreground/90">{t("ui.nativeDirectory.cliGuide.tokenNote")}</p>
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" size="sm" variant="secondary" onClick={() => void handleCopy("agent", agentPromptText)}>
+            {copiedKey === "agent" ? <Check className="mr-1.5 h-3.5 w-3.5 text-emerald-500" /> : <Copy className="mr-1.5 h-3.5 w-3.5" />}
+            {t("ui.nativeDirectory.cliGuide.copyForAgent")}
+          </Button>
+          <Button type="button" size="sm" variant="outline" onClick={() => void handleCopy("cli", cliCommandBlock)}>
+            {copiedKey === "cli" ? <Check className="mr-1.5 h-3.5 w-3.5 text-emerald-500" /> : <Copy className="mr-1.5 h-3.5 w-3.5" />}
+            {t("ui.nativeDirectory.cliGuide.copyCommands")}
+          </Button>
+        </div>
+        <pre className="overflow-x-auto rounded-lg border bg-muted/40 p-3 font-mono text-[11px] leading-relaxed text-foreground">{cliCommandBlock}</pre>
+      </div>}
+    </div>
 
     <ScanPreviewDialog preview={preview} onClose={() => setPreview(null)} />
     <AlertDialog open={adoptId !== null} onOpenChange={(open) => { if (!open) setAdoptId(null) }}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>{t("ui.nativeDirectory.adopt.title")}</AlertDialogTitle><AlertDialogDescription>{t("ui.nativeDirectory.adopt.description")}</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>{t("ui.common.cancel")}</AlertDialogCancel><AlertDialogAction disabled={adoptId === null || busy[`${adoptId}-adopt`]} onClick={() => { if (adoptId !== null) void runAction(adoptId, "adopt") }}>{t("ui.nativeDirectory.adopt.confirm")}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>

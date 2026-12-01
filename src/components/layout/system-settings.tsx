@@ -23,6 +23,7 @@ import { SupportList } from "./support-list";
 import { Overview } from "./overview";
 import { UserManagment } from "./user-managment";
 import { SourceProbePanel } from "./source-probe-panel";
+import { ExtensionsGuide } from "./extensions-guide";
 import { McpSettings } from "./mcp-settings";
 import { NativeDirectorySettings } from "./native-directory-settings";
 
@@ -1209,7 +1210,10 @@ export function SystemSettings({ onBack, isDashboard = false, isAdmin = false }:
                                  </TabsContent>
 
                                 <TabsContent value="extensions" className="p-6 space-y-8 mt-0 outline-none">
-                                    <McpSettings />
+                                    <ExtensionsGuide />
+                                    <div className="border-t border-border/60 pt-8">
+                                        <McpSettings />
+                                    </div>
                                     <div className="border-t border-border/60 pt-8">
                                         <NativeDirectorySettings />
                                     </div>
