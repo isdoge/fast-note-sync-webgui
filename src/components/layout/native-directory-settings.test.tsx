@@ -125,4 +125,72 @@ describe("NativeDirectorySettings", () => {
       expect(Object.keys(dictionary).filter((key) => key.startsWith("ui.nativeDirectory.")).sort()).toEqual(keys.sort())
     }
   })
+
+  it("shows vault name, un-adopted badge and disables enable/rescan before adopt", async () => {
+    mocks.getOverview.mockResolvedValue({
+      ...overview,
+      mappings: [{ ...mapping, enabled: false, initialized: false, vaultName: "主库", status: "disabled" }],
+    })
+    setup()
+    expect(await screen.findByText("主库 (#3)")).toBeInTheDocument()
+    expect(screen.getByText("待接管")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "启用" })).toBeDisabled()
+    expect(screen.getByRole("button", { name: "重新扫描" })).toBeDisabled()
+  })
+
+  it("locks uid/vault/root/relativePath after initialization and allows empty relativePath on new mapping", async () => {
+    mocks.getUsers.mockResolvedValue([{ uid: 2, username: "editor" }])
+    mocks.getVaults.mockResolvedValue([{ id: "3", vault: "主库" }])
+    mocks.saveMapping.mockResolvedValue({ ...mapping, id: 8 })
+    setup()
+
+    fireEvent.click(await screen.findByRole("button", { name: "编辑" }))
+    expect(await screen.findByText(/已接管基线的映射不能修改用户/)).toBeInTheDocument()
+    expect(screen.getByLabelText("根目录下的相对路径")).toBeDisabled()
+
+    fireEvent.click(screen.getByRole("button", { name: "新增" }))
+    await screen.findByLabelText("映射名称")
+    fireEvent.change(screen.getByLabelText("映射名称"), { target: { value: "root-only" } })
+    // Select user/vault/root via triggers
+    const comboboxes = screen.getAllByRole("combobox")
+    fireEvent.click(comboboxes[0])
+    fireEvent.click(await screen.findByRole("option", { name: "editor (#2)" }))
+    await waitFor(() => expect(mocks.getVaults).toHaveBeenCalledWith(2))
+    fireEvent.click(comboboxes[1])
+    fireEvent.click(await screen.findByRole("option", { name: "主库" }))
+    fireEvent.click(screen.getByRole("button", { name: "保存" }))
+    await waitFor(() => expect(mocks.saveMapping).toHaveBeenCalledWith(expect.objectContaining({ relativePath: "" }), undefined))
+  })
+
+  it("disables keep_local in readonly conflict dialog and preserves keep_both", async () => {
+    mocks.getOverview.mockResolvedValue({
+      ...overview,
+      mappings: [{ ...mapping, mode: "readonly" }],
+    })
+    setup()
+    fireEvent.click(await screen.findByRole("button", { name: "冲突" }))
+    expect(await screen.findByRole("button", { name: "保留本地" })).toBeDisabled()
+    expect(screen.getByRole("button", { name: "保留服务端" })).not.toBeDisabled()
+    expect(screen.getByRole("button", { name: "两者都保留" })).not.toBeDisabled()
+    expect(screen.getByRole("button", { name: "跳过" })).not.toBeDisabled()
+  })
+
+  it("renders truncation notice in scan preview and expands old CLI migration guide", async () => {
+    mocks.runAction.mockResolvedValue({
+      action: "scan",
+      mapping,
+      preview: { matchedCount: 250, remoteOnlyCount: 0, localOnlyCount: 0, conflictCount: 0, truncated: true, entries: [{ path: "a.md", kind: "note", action: "in_sync", reason: "" }] },
+    })
+    setup()
+    fireEvent.click(await screen.findByRole("button", { name: "扫描预览" }))
+    expect(await screen.findByText(/预览明细已达 200 条上限/)).toBeInTheDocument()
+    const closeButtons = screen.getAllByRole("button", { name: "关闭" })
+    fireEvent.click(closeButtons[closeButtons.length - 1])
+
+    const toggle = screen.getByRole("button", { name: /从旧版 FastNodeSync-CLI 迁移与处置引导/ })
+    expect(toggle).toHaveAttribute("aria-expanded", "false")
+    fireEvent.click(toggle)
+    expect(toggle).toHaveAttribute("aria-expanded", "true")
+    expect(screen.getByText(/旧版 CLI 服务与残留清理建议/)).toBeInTheDocument()
+  })
 })

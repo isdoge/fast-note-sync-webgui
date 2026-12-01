@@ -11,6 +11,7 @@ export interface NativeDirectoryScanPreview {
   remoteOnlyCount: number
   localOnlyCount: number
   conflictCount: number
+  truncated?: boolean
   entries: {
     path: string
     kind: string
@@ -24,6 +25,7 @@ export interface NativeDirectoryMapping {
   name: string
   uid: number
   vaultId: number
+  vaultName?: string
   path: string
   root: string
   relativePath: string
