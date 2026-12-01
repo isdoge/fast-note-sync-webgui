@@ -1,7 +1,7 @@
 export default {
     // --- ui.nativeDirectory ---
-    "ui.nativeDirectory.title": "ローカルディレクトリ",
-    "ui.nativeDirectory.description": "ノートライブラリをサーバー上の通常のディレクトリに同期し、他のツールから直接読み書きできるようにします。",
+    "ui.nativeDirectory.title": "ローカルディレクトリ / CLI",
+    "ui.nativeDirectory.description": "ノートライブラリをサーバー上の通常ディレクトリへ同期し、他のツールからの直接読み書きや内蔵 CLI によるマッピング・単一ファイル操作に利用できます。",
     "ui.nativeDirectory.globalEnabled": "ローカルディレクトリ同期を有効にする",
     "ui.nativeDirectory.globalHelp": "無効にすると新しいディレクトリタスクは開始されません。書き込み済みのファイルとマッピングの履歴は保持され、通常のノート同期にも影響しません。",
     "ui.nativeDirectory.settingsSaved": "ローカルディレクトリ設定を保存しました",
@@ -32,6 +32,7 @@ export default {
     "ui.nativeDirectory.form.relativePath": "ルート以下の相対パス",
     "ui.nativeDirectory.form.pathPlaceholder": "例：notes/blog",
     "ui.nativeDirectory.form.rootHelp": "最終パスは上記の許可ディレクトリとここの相対サブパスを組み合わせて決まります。絶対パスや .. は安全のため拒否されます。",
+    "ui.nativeDirectory.form.noAllowedRootsNotice": "設定内容をフォームに事前入力しましたが、サーバー側で native-directory.allowed-roots が未設定のため「保存」はまだ押せません。マウントと許可リストを設定してサーバーを再起動したあと、ページを更新して保存してください。",
     "ui.nativeDirectory.form.mode": "同期方法",
     "ui.nativeDirectory.form.excludes": "除外パターン",
     "ui.nativeDirectory.form.excludesPlaceholder": "1 行に 1 つ、例：\n.trash/**\n**/draft-*",
@@ -133,6 +134,8 @@ export default {
     "ui.nativeDirectory.migration.yamlParseButton": "解析してフォームへ入力",
     "ui.nativeDirectory.migration.yamlEmpty": "対応する旧設定項目が見つかりませんでした。FastNodeSync-CLI の config.yaml か確認してください。",
     "ui.nativeDirectory.migration.yamlPathUnmatched": "保管庫と除外設定を入力しましたが、watch_path（{{watchPath}}）は allowed-roots 外です。ルートと相対パスを手動で確認してください。",
+    "ui.nativeDirectory.migration.yamlNoAllowedRoots": "確認用にフォームへ事前入力しましたが、サーバー側の native-directory.allowed-roots が未設定のため（watch_path（{{watchPath}}）の許可先がありません）、まだ保存できません。マウントと許可リストを設定してサーバー再起動後にページを更新してください。",
+    "ui.nativeDirectory.migration.yamlNoAllowedRootsSecretsIgnored": "秘密情報を除き確認用に事前入力しましたが、サーバー側の native-directory.allowed-roots が未設定のため（watch_path（{{watchPath}}）の許可先がありません）、まだ保存できません。マウントと許可リストを設定してサーバー再起動後にページを更新してください。",
     "ui.nativeDirectory.migration.yamlApplied": "旧 config.yaml からフォームを事前入力しました（既定は読み取り専用・無効）。ユーザーと保管庫を確認して保存してください。",
     "ui.nativeDirectory.migration.yamlAppliedSecretsIgnored": "旧 config.yaml から事前入力しました（機密情報は無視済み）。ユーザーと保管庫を確認して保存してください。",
     "ui.nativeDirectory.cliGuide.title": "CLI・ローカルエージェント呼び出し早見表",

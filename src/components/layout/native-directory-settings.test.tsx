@@ -327,4 +327,57 @@ describe("NativeDirectorySettings", () => {
     expect(prompt).toContain("<YOUR_ADMIN_API_TOKEN>")
     expect(prompt).not.toContain("test-token")
   })
+
+  it("enables YAML parse and previews pre-filled form even when allowed-roots is not configured", async () => {
+    mocks.getUsers.mockResolvedValue([{ uid: 1, username: "doge" }])
+    mocks.getVaults.mockResolvedValue([{ id: "5", vault: "doge" }])
+    mocks.getOverview.mockResolvedValue({ enabled: false, allowedRoots: [], mappings: [] })
+
+    const sampleYaml = [
+      "server:",
+      "  api: http://127.0.0.1:9000",
+      "  token: ",
+      "  vault: doge",
+      "sync:",
+      "  watch_path: ./vault",
+      "  sync_notes: true",
+      "  sync_files: true",
+      "  sync_config: true",
+      "  exclude_patterns:",
+      "  - .git/**",
+      "  - .trash/**",
+      "  - '*.tmp'",
+      "  - .qoder/**",
+      "  file_chunk_size: 524288",
+      "client:",
+      "  reconnect_max_retries: 15",
+      "  reconnect_base_delay: 3",
+      "  heartbeat_interval: 30",
+      "logging:",
+      "  level: INFO",
+      "  file: ''",
+    ].join("\n")
+
+    setup()
+    expect(await screen.findByRole("heading", { name: "本地目录 / CLI" })).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole("button", { name: /从旧版 FastNodeSync-CLI 迁移与处置引导/ }))
+    const yamlBox = screen.getByLabelText(/粘贴旧版 FastNodeSync-CLI 的 config\.yaml/)
+    fireEvent.change(yamlBox, { target: { value: sampleYaml } })
+
+    const parseBtn = screen.getByRole("button", { name: "解析并预填表单" })
+    expect(parseBtn).not.toBeDisabled()
+    fireEvent.click(parseBtn)
+
+    expect(yamlBox).toHaveValue("")
+    expect(screen.getByText(/watch_path（\.\/vault）/)).toBeInTheDocument()
+    expect(await screen.findByLabelText("映射名称")).toHaveValue("doge")
+    expect(screen.getByRole("checkbox", { name: "笔记" })).toBeChecked()
+    expect(screen.getByRole("checkbox", { name: "附件" })).toBeChecked()
+    expect(screen.getByRole("checkbox", { name: "库配置" })).toBeChecked()
+    expect(screen.getByLabelText("排除规则")).toHaveValue(".git/**\n.trash/**\n*.tmp\n.qoder/**")
+    expect(screen.getByText(/当前「保存」按钮暂不可用/)).toBeInTheDocument()
+    await waitFor(() => expect(mocks.getVaults).toHaveBeenCalledWith(1))
+    expect(screen.getByRole("button", { name: "保存" })).toBeDisabled()
+  })
 })

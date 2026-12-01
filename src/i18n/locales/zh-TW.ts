@@ -1,7 +1,7 @@
 export default {
     // --- ui.nativeDirectory ---
-    "ui.nativeDirectory.title": "本機目錄",
-    "ui.nativeDirectory.description": "將筆記庫同步至伺服器上的一般目錄，供其他工具直接讀寫。",
+    "ui.nativeDirectory.title": "本機目錄 / CLI",
+    "ui.nativeDirectory.description": "將筆記庫同步至伺服器上的一般目錄，或透過內建命令列（CLI）管理映射與單篇讀寫。",
     "ui.nativeDirectory.globalEnabled": "啟用本機目錄同步",
     "ui.nativeDirectory.globalHelp": "關閉後不再啟動目錄任務，已寫入的檔案及各映射的同步記錄會保留，不影響筆記庫的正常同步。",
     "ui.nativeDirectory.settingsSaved": "本機目錄設定已儲存",
@@ -32,6 +32,7 @@ export default {
     "ui.nativeDirectory.form.relativePath": "根目錄下的相對路徑",
     "ui.nativeDirectory.form.pathPlaceholder": "例如：notes/blog",
     "ui.nativeDirectory.form.rootHelp": "最終目錄會由上方白名單目錄與此處的子路徑組成；禁止填寫絕對路徑或 .. 越界存取。",
+    "ui.nativeDirectory.form.noAllowedRootsNotice": "已先依舊版設定預填上方欄位；因伺服端尚未設定 native-directory.allowed-roots（安全白名單），目前「儲存」按鈕暫不可用。請在伺服端設定掛載與白名單並重啟後重新整理再儲存。",
     "ui.nativeDirectory.form.mode": "同步方式",
     "ui.nativeDirectory.form.excludes": "排除規則",
     "ui.nativeDirectory.form.excludesPlaceholder": "每行一條，例如：\n.trash/**\n**/draft-*",
@@ -133,6 +134,8 @@ export default {
     "ui.nativeDirectory.migration.yamlParseButton": "解析並預填表單",
     "ui.nativeDirectory.migration.yamlEmpty": "未識別到可用的舊版設定欄位，請確認貼上的是 FastNodeSync-CLI 的 config.yaml 內容。",
     "ui.nativeDirectory.migration.yamlPathUnmatched": "已依設定預填筆記庫與排除規則，但原 watch_path（{{watchPath}}）不在目前伺服器 allowed-roots 內，請手動核對根目錄與相對路徑。",
+    "ui.nativeDirectory.migration.yamlNoAllowedRoots": "已依設定預填表單供檢視；但伺服端尚未設定 allowed-roots（原 watch_path（{{watchPath}}）尚無可選父目錄），請先在伺服端設定掛載與白名單並重啟後重新整理再儲存。",
+    "ui.nativeDirectory.migration.yamlNoAllowedRootsSecretsIgnored": "已依設定預填表單（敏感憑證已自動忽略）；但伺服端尚未設定 allowed-roots（原 watch_path（{{watchPath}}）尚無可選父目錄），請先在伺服端設定掛載與白名單並重啟後重新整理再儲存。",
     "ui.nativeDirectory.migration.yamlApplied": "已依舊版 config.yaml 預填映射表單，請核對使用者與筆記庫後儲存（預設唯讀匯出且暫不啟用）。",
     "ui.nativeDirectory.migration.yamlAppliedSecretsIgnored": "已依舊版 config.yaml 預填映射表單並自動忽略敏感憑證，請核對使用者與筆記庫後儲存。",
     "ui.nativeDirectory.cliGuide.title": "命令列與本機代理呼叫速查",

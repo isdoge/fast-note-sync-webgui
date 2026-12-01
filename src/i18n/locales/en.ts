@@ -1,7 +1,7 @@
 export default {
     // --- ui.nativeDirectory ---
-    "ui.nativeDirectory.title": "Local Directories",
-    "ui.nativeDirectory.description": "Sync a vault to a regular directory on the server so other tools can read and write it.",
+    "ui.nativeDirectory.title": "Native Directory / CLI",
+    "ui.nativeDirectory.description": "Sync a vault to a regular folder on the server host, or use the built-in CLI to manage mappings and single note/file reads and writes.",
     "ui.nativeDirectory.globalEnabled": "Enable local directory sync",
     "ui.nativeDirectory.globalHelp": "When disabled, no new directory tasks start. Files already written and mapping history are retained, and normal vault sync is unaffected.",
     "ui.nativeDirectory.settingsSaved": "Local directory settings saved",
@@ -32,6 +32,7 @@ export default {
     "ui.nativeDirectory.form.relativePath": "Relative path beneath the root",
     "ui.nativeDirectory.form.pathPlaceholder": "For example: notes/blog",
     "ui.nativeDirectory.form.rootHelp": "Target folder is formed by joining the approved parent directory above with this relative subpath. Absolute paths and .. are rejected for safety.",
+    "ui.nativeDirectory.form.noAllowedRootsNotice": "The fields above are pre-filled for preview, but Save stays disabled because native-directory.allowed-roots is not configured on the server yet. Configure the mount/allowlist on the server, restart, and refresh to save.",
     "ui.nativeDirectory.form.mode": "Sync mode",
     "ui.nativeDirectory.form.excludes": "Exclusion patterns",
     "ui.nativeDirectory.form.excludesPlaceholder": "One per line, for example:\n.trash/**\n**/draft-*",
@@ -133,6 +134,8 @@ export default {
     "ui.nativeDirectory.migration.yamlParseButton": "Parse & Pre-fill Form",
     "ui.nativeDirectory.migration.yamlEmpty": "No recognized legacy CLI fields found. Check that you pasted a FastNodeSync-CLI config.yaml snippet.",
     "ui.nativeDirectory.migration.yamlPathUnmatched": "Pre-filled vault and exclude patterns, but watch_path ({{watchPath}}) is outside current allowed-roots. Select root and relative path manually.",
+    "ui.nativeDirectory.migration.yamlNoAllowedRoots": "Pre-filled form fields from config.yaml for preview; however native-directory.allowed-roots is unset on the server (so watch_path ({{watchPath}}) cannot be saved yet). Configure the mount/allowlist on the server, restart, and refresh to save.",
+    "ui.nativeDirectory.migration.yamlNoAllowedRootsSecretsIgnored": "Pre-filled form fields (secrets ignored) for preview; however native-directory.allowed-roots is unset on the server (so watch_path ({{watchPath}}) cannot be saved yet). Configure the mount/allowlist on the server, restart, and refresh to save.",
     "ui.nativeDirectory.migration.yamlApplied": "Pre-filled mapping form from legacy config.yaml (Read-only, disabled by default). Review user/vault and save.",
     "ui.nativeDirectory.migration.yamlAppliedSecretsIgnored": "Pre-filled mapping form from legacy config.yaml with secret fields ignored. Review user/vault and save.",
     "ui.nativeDirectory.cliGuide.title": "CLI & Local Agent Quick Reference",

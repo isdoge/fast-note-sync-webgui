@@ -139,6 +139,7 @@ function MappingForm({ mapping, draft, allowedRoots, onSaved, onCancel }: { mapp
         <Button type="button" variant="ghost" size="icon" onClick={onCancel} aria-label={t("ui.common.cancel")}><X className="h-4 w-4" /></Button>
       </div>
       {isLocked && <p className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-700 dark:text-amber-300">{t("ui.nativeDirectory.form.initializedLockHelp")}</p>}
+      {allowedRoots.length === 0 && <p role="note" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-700 dark:text-amber-300">{t("ui.nativeDirectory.form.noAllowedRootsNotice")}</p>}
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="space-y-2">
           <Label htmlFor="native-name">{t("ui.nativeDirectory.form.name")}</Label>
@@ -407,6 +408,18 @@ export function NativeDirectorySettings() {
       excludePatterns: parsed.excludePatterns,
     })
     setLegacyYaml("")
+    if (overview.allowedRoots.length === 0) {
+      setYamlFeedback({
+        kind: "warn",
+        text: t(
+          parsed.ignoredSecrets
+            ? "ui.nativeDirectory.migration.yamlNoAllowedRootsSecretsIgnored"
+            : "ui.nativeDirectory.migration.yamlNoAllowedRoots",
+          { watchPath: parsed.watchPath || "-" },
+        ),
+      })
+      return
+    }
     if (parsed.watchPath && !matched) {
       setYamlFeedback({
         kind: "warn",
@@ -539,7 +552,7 @@ export function NativeDirectorySettings() {
           <p>{t("ui.nativeDirectory.migration.yamlPrivacyHelp")}</p>
           <Textarea id="legacy-cli-yaml" rows={5} value={legacyYaml} onChange={(event) => setLegacyYaml(event.target.value)} placeholder={t("ui.nativeDirectory.migration.yamlPlaceholder")} className="font-mono text-xs" />
           <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" size="sm" variant="secondary" disabled={!legacyYaml.trim() || overview.allowedRoots.length === 0} onClick={parseAndPrefillYaml}>{t("ui.nativeDirectory.migration.yamlParseButton")}</Button>
+            <Button type="button" size="sm" variant="secondary" disabled={!legacyYaml.trim()} onClick={parseAndPrefillYaml}>{t("ui.nativeDirectory.migration.yamlParseButton")}</Button>
             {legacyYaml && <Button type="button" size="sm" variant="ghost" onClick={() => setLegacyYaml("")}>{t("ui.common.cancel")}</Button>}
           </div>
           {yamlFeedback && <p role="status" className={cn("rounded-md p-2 text-xs", yamlFeedback.kind === "warn" ? "border border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300" : "border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300")}>{yamlFeedback.text}</p>}

@@ -1,7 +1,7 @@
 export default {
     // --- ui.nativeDirectory ---
-    "ui.nativeDirectory.title": "로컬 디렉터리",
-    "ui.nativeDirectory.description": "노트 보관함을 서버의 일반 디렉터리에 동기화하여 다른 도구에서 직접 읽고 쓸 수 있게 합니다.",
+    "ui.nativeDirectory.title": "로컬 디렉터리 / CLI",
+    "ui.nativeDirectory.description": "노트 보관함을 서버의 일반 폴더에 동기화해 직접 읽고 쓰거나, 내장 CLI로 매핑 관리 및 단일 파일 읽기/쓰기를 수행합니다.",
     "ui.nativeDirectory.globalEnabled": "로컬 디렉터리 동기화 사용",
     "ui.nativeDirectory.globalHelp": "비활성화하면 새 디렉터리 작업을 시작하지 않습니다. 이미 기록한 파일과 매핑 기록은 유지되며 일반 노트 동기화에는 영향을 주지 않습니다.",
     "ui.nativeDirectory.settingsSaved": "로컬 디렉터리 설정을 저장했습니다",
@@ -32,6 +32,7 @@ export default {
     "ui.nativeDirectory.form.relativePath": "루트 아래의 상대 경로",
     "ui.nativeDirectory.form.pathPlaceholder": "예: notes/blog",
     "ui.nativeDirectory.form.rootHelp": "최종 경로는 위의 허용 상위 디렉터리와 이 하위 경로를 결합해 결정됩니다. 보안을 위해 절대 경로와 ..는 거부됩니다.",
+    "ui.nativeDirectory.form.noAllowedRootsNotice": "기존 설정 값을 폼에 미리 채웠지만, 서버에 native-directory.allowed-roots가 아직 설정되지 않아 저장 버튼이 비활성화되어 있습니다. 서버에서 마운트와 허용 목록을 설정·재시작한 뒤 새로고침하여 저장하세요.",
     "ui.nativeDirectory.form.mode": "동기화 방식",
     "ui.nativeDirectory.form.excludes": "제외 패턴",
     "ui.nativeDirectory.form.excludesPlaceholder": "한 줄에 하나씩 입력하세요. 예:\n.trash/**\n**/draft-*",
@@ -133,6 +134,8 @@ export default {
     "ui.nativeDirectory.migration.yamlParseButton": "파싱 후 폼 채우기",
     "ui.nativeDirectory.migration.yamlEmpty": "인식된 기존 설정 항목이 없습니다. FastNodeSync-CLI config.yaml 형식인지 확인하세요.",
     "ui.nativeDirectory.migration.yamlPathUnmatched": "보관함과 제외 규칙을 채웠으나 watch_path({{watchPath}})가 allowed-roots 밖에 있습니다. 루트와 상대 경로를 직접 지정하세요.",
+    "ui.nativeDirectory.migration.yamlNoAllowedRoots": "미리 확인용으로 폼을 채웠으나 서버에 native-directory.allowed-roots가 아직 설정되지 않아(watch_path({{watchPath}}) 대상 루트 없음) 저장할 수 없습니다. 서버에서 마운트와 허용 목록을 설정·재시작한 뒤 새로고침하세요.",
+    "ui.nativeDirectory.migration.yamlNoAllowedRootsSecretsIgnored": "민감한 값을 제외하고 폼을 채웠으나 서버에 native-directory.allowed-roots가 아직 설정되지 않아(watch_path({{watchPath}}) 대상 루트 없음) 저장할 수 없습니다. 서버에서 마운트와 허용 목록을 설정·재시작한 뒤 새로고침하세요.",
     "ui.nativeDirectory.migration.yamlApplied": "기존 config.yaml로 매핑 폼을 미리 채웠습니다(기본값: 읽기 전용·비활성화). 사용자와 보관함을 확인한 뒤 저장하세요.",
     "ui.nativeDirectory.migration.yamlAppliedSecretsIgnored": "민감한 자격 증명을 제외하고 config.yaml로 매핑 폼을 채웠습니다. 사용자와 보관함을 확인한 뒤 저장하세요.",
     "ui.nativeDirectory.cliGuide.title": "CLI 및 로컬 에이전트 호출 가이드",

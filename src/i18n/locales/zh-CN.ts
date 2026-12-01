@@ -1,7 +1,7 @@
 export default {
     // --- ui.nativeDirectory ---
-    "ui.nativeDirectory.title": "本地目录",
-    "ui.nativeDirectory.description": "将笔记库同步到服务器上的普通目录，供其他工具直接读写。",
+    "ui.nativeDirectory.title": "本地目录 / CLI",
+    "ui.nativeDirectory.description": "将笔记库同步到服务器上的普通目录，或通过内置命令行（CLI）管理映射与单篇读写。",
     "ui.nativeDirectory.globalEnabled": "启用本地目录同步",
     "ui.nativeDirectory.globalHelp": "关闭后不再启动目录任务，已写入的文件和各映射的同步记录会保留，不影响笔记库的正常同步。",
     "ui.nativeDirectory.settingsSaved": "本地目录设置已保存",
@@ -32,6 +32,7 @@ export default {
     "ui.nativeDirectory.form.relativePath": "根目录下的相对路径",
     "ui.nativeDirectory.form.pathPlaceholder": "例如：notes/blog",
     "ui.nativeDirectory.form.rootHelp": "最终目录将落在上方白名单目录与这里的子路径组合中；禁止填写绝对路径或 .. 越界访问。",
+    "ui.nativeDirectory.form.noAllowedRootsNotice": "已先按旧版配置预填上方映射字段；由于服务端尚未配置 native-directory.allowed-roots（安全白名单），当前「保存」按钮暂不可用。请在服务端配置挂载与白名单并重启后刷新再保存。",
     "ui.nativeDirectory.form.mode": "同步方式",
     "ui.nativeDirectory.form.excludes": "排除规则",
     "ui.nativeDirectory.form.excludesPlaceholder": "每行一条，例如：\n.trash/**\n**/draft-*",
@@ -133,6 +134,8 @@ export default {
     "ui.nativeDirectory.migration.yamlParseButton": "解析并预填表单",
     "ui.nativeDirectory.migration.yamlEmpty": "未识别到可用的旧版配置字段，请确认粘贴的是 FastNodeSync-CLI 的 config.yaml 内容。",
     "ui.nativeDirectory.migration.yamlPathUnmatched": "已按配置预填笔记库与排除规则，但原 watch_path（{{watchPath}}）不在当前服务端 allowed-roots 内，请手动核对根目录与相对路径。",
+    "ui.nativeDirectory.migration.yamlNoAllowedRoots": "已按配置预填表单供核对；但服务端尚未配置 allowed-roots（原 watch_path（{{watchPath}}）尚无可选父目录），请先在服务端配置挂载与白名单并重启后刷新再保存。",
+    "ui.nativeDirectory.migration.yamlNoAllowedRootsSecretsIgnored": "已按配置预填表单（敏感凭据已自动忽略）；但服务端尚未配置 allowed-roots（原 watch_path（{{watchPath}}）尚无可选父目录），请先在服务端配置挂载与白名单并重启后刷新再保存。",
     "ui.nativeDirectory.migration.yamlApplied": "已按旧版 config.yaml 预填映射表单，请核对用户、笔记库后保存（默认仅只读导出、暂不启用）。",
     "ui.nativeDirectory.migration.yamlAppliedSecretsIgnored": "已按旧版 config.yaml 预填映射表单并自动忽略敏感凭据，请核对用户与笔记库后保存。",
     "ui.nativeDirectory.cliGuide.title": "命令行与本地智能体调用速查",

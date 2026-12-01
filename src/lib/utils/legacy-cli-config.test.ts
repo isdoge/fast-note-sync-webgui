@@ -61,4 +61,39 @@ sync:
     expect(suggestMappingName(undefined, "vaults/work", "/x/y")).toBe("work")
     expect(suggestMappingName(undefined, "", "/x/archive")).toBe("archive")
   })
+
+  it("parses PyYAML flush-aligned exclude_patterns, empty token, and relative watch_path", () => {
+    const sample = `server:
+  api: http://127.0.0.1:9000
+  token: 
+  vault: doge
+sync:
+  watch_path: ./vault
+  sync_notes: true
+  sync_files: true
+  sync_config: true
+  exclude_patterns:
+  - .git/**
+  - .trash/**
+  - '*.tmp'
+  - .qoder/**
+  file_chunk_size: 524288
+client:
+  reconnect_max_retries: 15
+  reconnect_base_delay: 3
+  heartbeat_interval: 30
+logging:
+  level: INFO
+  file: ''
+`
+    const parsed = parseLegacyCliConfig(sample)
+    expect(parsed.hasAnyField).toBe(true)
+    expect(parsed.ignoredSecrets).toBe(false)
+    expect(parsed.vaultName).toBe("doge")
+    expect(parsed.watchPath).toBe("./vault")
+    expect(parsed.includeNotes).toBe(true)
+    expect(parsed.includeAttachments).toBe(true)
+    expect(parsed.includeSettings).toBe(true)
+    expect(parsed.excludePatterns).toEqual([".git/**", ".trash/**", "*.tmp", ".qoder/**"])
+  })
 })
