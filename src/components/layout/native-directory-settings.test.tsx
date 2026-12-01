@@ -7,6 +7,7 @@ import ja from "@/i18n/locales/ja"
 import ko from "@/i18n/locales/ko"
 import zhTW from "@/i18n/locales/zh-TW"
 import type { NativeDirectoryMapping } from "@/lib/types/native-directory"
+import type { VaultType } from "@/lib/types/vault"
 
 const mocks = vi.hoisted(() => ({
   getOverview: vi.fn(), getMigrationCheck: vi.fn(), saveSettings: vi.fn(), saveMapping: vi.fn(), deleteMapping: vi.fn(), runAction: vi.fn(), getConflicts: vi.fn(), resolveConflict: vi.fn(), getUsers: vi.fn(), getVaults: vi.fn(),
@@ -378,6 +379,23 @@ describe("NativeDirectorySettings", () => {
     expect(screen.getByLabelText("排除规则")).toHaveValue(".git/**\n.trash/**\n*.tmp\n.qoder/**")
     expect(screen.getByText(/当前「保存」按钮暂不可用/)).toBeInTheDocument()
     await waitFor(() => expect(mocks.getVaults).toHaveBeenCalledWith(1))
+    expect(screen.getByRole("button", { name: "保存" })).toBeDisabled()
+  })
+
+  it("renders MappingForm without crashing when getVaults returns null", async () => {
+    mocks.getUsers.mockResolvedValue([{ uid: 1, username: "admin" }])
+    mocks.getVaults.mockResolvedValueOnce(null as unknown as VaultType[])
+    mocks.getOverview.mockResolvedValue({ enabled: false, allowedRoots: [], mappings: [] })
+
+    setup()
+    fireEvent.click(await screen.findByRole("button", { name: /从旧版 FastNodeSync-CLI 迁移与处置引导/ }))
+    fireEvent.change(screen.getByLabelText(/粘贴旧版 FastNodeSync-CLI 的 config\.yaml/), {
+      target: { value: "server:\n  vault: doge\nsync:\n  watch_path: ./vault\n" },
+    })
+    fireEvent.click(screen.getByRole("button", { name: "解析并预填表单" }))
+
+    await waitFor(() => expect(mocks.getVaults).toHaveBeenCalledWith(1))
+    expect(await screen.findByLabelText("映射名称")).toHaveValue("doge")
     expect(screen.getByRole("button", { name: "保存" })).toBeDisabled()
   })
 })

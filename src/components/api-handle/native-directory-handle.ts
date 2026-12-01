@@ -25,6 +25,18 @@ interface ApiResponse<T> {
 
 const BASE_PATH = "/api/admin/native-directories"
 
+function toArray<T>(value: T[] | null | undefined): T[] {
+  return Array.isArray(value) ? value : []
+}
+
+function normalizeOverview(data: NativeDirectoryOverview | null | undefined): NativeDirectoryOverview {
+  return {
+    enabled: Boolean(data?.enabled),
+    allowedRoots: toArray(data?.allowedRoots),
+    mappings: toArray(data?.mappings),
+  }
+}
+
 function isSuccess<T>(response: ApiResponse<T>) {
   return response.code > 0 && response.code <= 200 && response.status !== false
 }
@@ -48,19 +60,26 @@ export function useNativeDirectoryHandle() {
     return result.data
   }, [token])
 
-  const getOverview = useCallback(() => request<NativeDirectoryOverview>(BASE_PATH), [request])
-  const getMigrationCheck = useCallback(() => request<NativeDirectoryMigrationCheck>(`${BASE_PATH}/migration-check`), [request])
-  const saveSettings = useCallback((enabled: boolean) => request<NativeDirectoryOverview>(`${BASE_PATH}/settings`, "POST", { enabled }), [request])
+  const getOverview = useCallback(async () => normalizeOverview(await request<NativeDirectoryOverview>(BASE_PATH)), [request])
+  const getMigrationCheck = useCallback(async (): Promise<NativeDirectoryMigrationCheck> => {
+    const data = await request<NativeDirectoryMigrationCheck>(`${BASE_PATH}/migration-check`)
+    return {
+      onlineLegacyClients: toArray(data?.onlineLegacyClients),
+      candidates: toArray(data?.candidates),
+      scanTruncated: Boolean(data?.scanTruncated),
+    }
+  }, [request])
+  const saveSettings = useCallback(async (enabled: boolean) => normalizeOverview(await request<NativeDirectoryOverview>(`${BASE_PATH}/settings`, "POST", { enabled })), [request])
   const saveMapping = useCallback((mapping: NativeDirectoryMappingRequest, id?: number) => request<NativeDirectoryMapping>(id ? `${BASE_PATH}/${id}` : BASE_PATH, id ? "PUT" : "POST", mapping), [request])
   const deleteMapping = useCallback((id: number) => request<null>(`${BASE_PATH}/${id}`, "DELETE"), [request])
   const runAction = useCallback((id: number, action: NativeDirectoryAction) => request<NativeDirectoryActionResult>(`${BASE_PATH}/${id}/actions`, "POST", { action }), [request])
-  const getConflicts = useCallback((id: number) => request<NativeDirectoryConflict[]>(`${BASE_PATH}/${id}/conflicts`), [request])
+  const getConflicts = useCallback(async (id: number) => toArray(await request<NativeDirectoryConflict[] | null>(`${BASE_PATH}/${id}/conflicts`)), [request])
   const resolveConflict = useCallback((id: number, conflictId: number, action: NativeDirectoryConflictAction) => request<NativeDirectoryConflict>(`${BASE_PATH}/${id}/conflicts/${conflictId}/actions`, "POST", { action }), [request])
   const getUsers = useCallback(async () => {
-    const result = await request<{ list?: UserInfo[] } | UserInfo[]>("/api/admin/users/list?page=1&pageSize=100")
-    return Array.isArray(result) ? result : result.list || []
+    const result = await request<{ list?: UserInfo[] | null } | UserInfo[] | null>("/api/admin/users/list?page=1&pageSize=100")
+    return Array.isArray(result) ? result : toArray(result?.list)
   }, [request])
-  const getVaults = useCallback((uid: number) => request<VaultType[]>(`${BASE_PATH}/vaults?uid=${encodeURIComponent(uid)}`), [request])
+  const getVaults = useCallback(async (uid: number) => toArray(await request<VaultType[] | null>(`${BASE_PATH}/vaults?uid=${encodeURIComponent(uid)}`)), [request])
 
   return useMemo(() => ({
     getOverview,

@@ -39,6 +39,22 @@ describe("useNativeDirectoryHandle", () => {
   it("accepts the project's successful code 200 responses", async () => {
     vi.mocked(fetch).mockImplementation(() => response({ enabled: true }, 200))
     const { result } = renderHook(() => useNativeDirectoryHandle())
-    await expect(result.current.saveSettings(true)).resolves.toEqual({ enabled: true })
+    await expect(result.current.saveSettings(true)).resolves.toEqual({ enabled: true, allowedRoots: [], mappings: [] })
+  })
+
+  it("normalizes null array payloads to empty arrays", async () => {
+    const fetchMock = vi.fn()
+      .mockImplementationOnce(() => response(null))
+      .mockImplementationOnce(() => response(null))
+      .mockImplementationOnce(() => response({ list: null }))
+      .mockImplementationOnce(() => response({ enabled: false, allowedRoots: null, mappings: null }))
+      .mockImplementationOnce(() => response({ onlineLegacyClients: null, candidates: null, scanTruncated: false }))
+    vi.stubGlobal("fetch", fetchMock)
+    const { result } = renderHook(() => useNativeDirectoryHandle())
+    await expect(result.current.getVaults(1)).resolves.toEqual([])
+    await expect(result.current.getConflicts(1)).resolves.toEqual([])
+    await expect(result.current.getUsers()).resolves.toEqual([])
+    await expect(result.current.getOverview()).resolves.toEqual({ enabled: false, allowedRoots: [], mappings: [] })
+    await expect(result.current.getMigrationCheck()).resolves.toEqual({ onlineLegacyClients: [], candidates: [], scanTruncated: false })
   })
 })

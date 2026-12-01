@@ -22,6 +22,12 @@ import type { UserInfo } from "@/lib/types/user"
 import type { VaultType } from "@/lib/types/vault"
 
 const ACTIVE_STATUSES: NativeDirectoryStatus[] = ["running", "scanning"]
+const toArray = <T,>(value: T[] | null | undefined): T[] => (Array.isArray(value) ? value : [])
+const normalizeOverview = (data: NativeDirectoryOverview | null | undefined): NativeDirectoryOverview => ({
+  enabled: Boolean(data?.enabled),
+  allowedRoots: toArray(data?.allowedRoots),
+  mappings: toArray(data?.mappings),
+})
 
 function MappingForm({ mapping, draft, allowedRoots, onSaved, onCancel }: { mapping?: NativeDirectoryMapping; draft?: NativeDirectoryMappingDraft | null; allowedRoots: string[]; onSaved: () => void; onCancel: () => void }) {
   const { t } = useTranslation()
@@ -43,7 +49,7 @@ function MappingForm({ mapping, draft, allowedRoots, onSaved, onCancel }: { mapp
     includeAttachments: mapping?.includeAttachments ?? draft?.includeAttachments ?? true,
     includeFolders: mapping?.includeFolders ?? true,
     includeSettings: mapping?.includeSettings ?? draft?.includeSettings ?? false,
-    excludePatterns: (mapping?.excludePatterns || draft?.excludePatterns || []).join("\n"),
+    excludePatterns: toArray(mapping?.excludePatterns ?? draft?.excludePatterns).join("\n"),
     enabled: mapping?.enabled ?? false,
   })
 
@@ -51,9 +57,10 @@ function MappingForm({ mapping, draft, allowedRoots, onSaved, onCancel }: { mapp
     let active = true
     getUsers().then((data) => {
       if (!active) return
-      setUsers(data)
-      if (!mapping && draft && data.length === 1) {
-        setForm((current) => (current.uid ? current : { ...current, uid: String(data[0].uid) }))
+      const list = toArray(data)
+      setUsers(list)
+      if (!mapping && draft && list.length === 1) {
+        setForm((current) => (current.uid ? current : { ...current, uid: String(list[0].uid) }))
       }
     }).catch((reason: unknown) => {
       if (active) setError(reason instanceof Error ? reason.message : t("ui.nativeDirectory.form.loadUsersError"))
@@ -73,10 +80,11 @@ function MappingForm({ mapping, draft, allowedRoots, onSaved, onCancel }: { mapp
     setLoadingVaults(true)
     getVaults(Number(form.uid)).then((data) => {
       if (!active) return
-      setVaults(data)
+      const list = toArray(data)
+      setVaults(list)
       if (!mapping && draft?.vaultNameHint) {
         const hint = draft.vaultNameHint.trim().toLowerCase()
-        const matched = data.find((vault) => vault.vault.trim().toLowerCase() === hint)
+        const matched = list.find((vault) => vault.vault.trim().toLowerCase() === hint)
         if (matched) {
           setForm((current) => (current.vaultId ? current : { ...current, vaultId: String(matched.id) }))
         }
@@ -212,13 +220,14 @@ function MappingForm({ mapping, draft, allowedRoots, onSaved, onCancel }: { mapp
 function ScanPreviewDialog({ preview, onClose }: { preview: NativeDirectoryScanPreview | null; onClose: () => void }) {
   const { t } = useTranslation()
   const counts = ["matchedCount", "remoteOnlyCount", "localOnlyCount", "conflictCount"] as const
+  const entries = toArray(preview?.entries)
   return <Dialog open={Boolean(preview)} onOpenChange={(open) => { if (!open) onClose() }}>
     <DialogContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
       <DialogHeader><DialogTitle>{t("ui.nativeDirectory.preview.title")}</DialogTitle><DialogDescription>{t("ui.nativeDirectory.preview.description")}</DialogDescription></DialogHeader>
       {preview && <>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">{counts.map((key) => <div key={key} className="rounded-lg bg-muted/50 p-3 text-center"><div className="text-xl font-semibold">{preview[key]}</div><div className="text-xs text-muted-foreground">{t(`ui.nativeDirectory.preview.${key}`)}</div></div>)}</div>
         {preview.truncated && <p role="note" className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-2.5 text-xs text-amber-700 dark:text-amber-300">{t("ui.nativeDirectory.preview.truncated")}</p>}
-        {preview.entries.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">{t("ui.nativeDirectory.preview.empty")}</p> : <div className="space-y-2">{preview.entries.map((entry, index) => <div key={`${entry.path}-${index}`} className="rounded-lg border p-3 text-sm">
+        {entries.length === 0 ? <p className="py-6 text-center text-sm text-muted-foreground">{t("ui.nativeDirectory.preview.empty")}</p> : <div className="space-y-2">{entries.map((entry, index) => <div key={`${entry.path}-${index}`} className="rounded-lg border p-3 text-sm">
           <div className="flex flex-wrap items-center gap-2"><span className="break-all font-medium">{entry.path}</span><Badge variant="outline">{entry.kind}</Badge><Badge variant="secondary">{entry.action}</Badge></div>
           {entry.reason && <p className="mt-1 text-xs text-muted-foreground">{entry.reason}</p>}
         </div>)}</div>}
@@ -264,11 +273,11 @@ export function NativeDirectorySettings() {
         getOverview(),
         getMigrationCheck().catch(() => null),
       ])
-      setOverview({ enabled: data.enabled ?? false, allowedRoots: data.allowedRoots || [], mappings: data.mappings || [] })
+      setOverview(normalizeOverview(data))
       if (check) {
         setMigrationCheck({
-          onlineLegacyClients: check.onlineLegacyClients || [],
-          candidates: check.candidates || [],
+          onlineLegacyClients: toArray(check.onlineLegacyClients),
+          candidates: toArray(check.candidates),
           scanTruncated: Boolean(check.scanTruncated),
         })
       }
@@ -293,7 +302,7 @@ export function NativeDirectorySettings() {
     setSavingSettings(true)
     try {
       const data = await saveSettings(overview.enabled)
-      setOverview({ enabled: data.enabled ?? false, allowedRoots: data.allowedRoots || [], mappings: data.mappings || [] })
+      setOverview(normalizeOverview(data))
       toast.success(t("ui.nativeDirectory.settingsSaved"))
     } catch (reason) {
       toast.error(reason instanceof Error ? reason.message : t("ui.nativeDirectory.saveError"))
@@ -335,7 +344,7 @@ export function NativeDirectorySettings() {
     if (!conflictMapping) return
     setLoadingConflicts(true)
     try {
-      setConflicts((await getConflicts(conflictMapping.id)) || [])
+      setConflicts(toArray(await getConflicts(conflictMapping.id)))
     } catch (reason) {
       toast.error(reason instanceof Error ? reason.message : t("ui.nativeDirectory.conflicts.loadError"))
     } finally { setLoadingConflicts(false) }
@@ -435,8 +444,8 @@ export function NativeDirectorySettings() {
     })
   }
 
-  const onlineLegacyClients = migrationCheck?.onlineLegacyClients || []
-  const legacyCandidates = migrationCheck?.candidates || []
+  const onlineLegacyClients = toArray(migrationCheck?.onlineLegacyClients)
+  const legacyCandidates = toArray(migrationCheck?.candidates)
   const serverBaseUrl = (env.API_URL || (typeof window !== "undefined" ? window.location.origin : "")).replace(/\/+$/, "") || "<YOUR_SERVER_URL>"
   const firstMapping = overview.mappings[0]
   const exampleMappingId = firstMapping ? String(firstMapping.id) : "<MAPPING_ID>"
