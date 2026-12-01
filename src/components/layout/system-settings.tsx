@@ -1,5 +1,5 @@
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, } from "@/components/ui/alert-dialog";
-import { GitBranch, UserPlus, HardDrive, Trash2, Clock, Shield, Loader2, Type, Lock, Save, HelpCircle, Github, Send, RefreshCw, Cpu, Download, Globe, Database, ChevronLeft, ChevronRight, SlidersHorizontal, BookOpen, Share2, Zap, Router, Eye, EyeOff, Plus, Sliders, Cog } from "lucide-react";
+import { GitBranch, UserPlus, HardDrive, Trash2, Clock, Shield, Loader2, Type, Lock, Save, HelpCircle, Github, Send, RefreshCw, Cpu, Download, Globe, Database, ChevronLeft, ChevronRight, SlidersHorizontal, BookOpen, Share2, Zap, Router, Eye, EyeOff, Plus, Sliders, Cog, Puzzle } from "lucide-react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { addCacheBuster } from "@/lib/utils/cache-buster";
@@ -23,6 +23,7 @@ import { SupportList } from "./support-list";
 import { Overview } from "./overview";
 import { UserManagment } from "./user-managment";
 import { SourceProbePanel } from "./source-probe-panel";
+import { McpSettings } from "./mcp-settings";
 import { NativeDirectorySettings } from "./native-directory-settings";
 
 
@@ -734,9 +735,9 @@ export function SystemSettings({ onBack, isDashboard = false, isAdmin = false }:
                                         <Router className="h-4 w-4 mr-2" />
                                         {t("ui.settings.tunnelGatewayConfig")}
                                     </TabsTrigger>
-                                    <TabsTrigger value="native-directory" className="flex-none px-6 h-12 rounded-none border-y-transparent border-x-transparent border-r border-r-border/30 bg-transparent data-[state=active]:bg-card transition-all font-medium text-muted-foreground data-[state=active]:text-primary">
-                                        <HardDrive className="h-4 w-4 mr-2" />
-                                        {t("ui.nativeDirectory.title")}
+                                    <TabsTrigger value="extensions" className="flex-none px-6 h-12 rounded-none border-y-transparent border-x-transparent border-r border-r-border/30 bg-transparent data-[state=active]:bg-card transition-all font-medium text-muted-foreground data-[state=active]:text-primary">
+                                        <Puzzle className="h-4 w-4 mr-2" />
+                                        {t("ui.settings.extensionsConfig")}
                                     </TabsTrigger>
                                     <TabsTrigger value="advanced" className="flex-none px-6 h-12 rounded-none border-y-transparent border-r-transparent border-l-transparent bg-transparent data-[state=active]:bg-card transition-all font-medium text-muted-foreground data-[state=active]:text-primary">
                                         <Cog className="h-4 w-4 mr-2" />
@@ -1207,8 +1208,11 @@ export function SystemSettings({ onBack, isDashboard = false, isAdmin = false }:
                                      )}
                                  </TabsContent>
 
-                                <TabsContent value="native-directory" className="p-6 space-y-5 mt-0 outline-none">
-                                    <NativeDirectorySettings />
+                                <TabsContent value="extensions" className="p-6 space-y-8 mt-0 outline-none">
+                                    <McpSettings />
+                                    <div className="border-t border-border/60 pt-8">
+                                        <NativeDirectorySettings />
+                                    </div>
                                 </TabsContent>
 
                                 <TabsContent value="advanced" className="p-6 space-y-5 mt-0 outline-none">
