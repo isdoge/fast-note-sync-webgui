@@ -297,4 +297,34 @@ describe("NativeDirectorySettings", () => {
     expect(copied).toContain("/api/mcp")
     expect(copied).not.toContain("test-token")
   })
+
+  it("renders plain-language allowlist scope and copies live migration/decommission prompt", async () => {
+    const writeText = vi.fn().mockResolvedValue(undefined)
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } })
+    mocks.getOverview.mockResolvedValue({ enabled: false, allowedRoots: [], mappings: [] })
+    mocks.getMigrationCheck.mockResolvedValue({
+      onlineLegacyClients: [
+        { uid: "1", clientName: "nas-cli", clientType: "fns-cli", clientVersion: "1.4.2", remoteAddr: "127.0.0.1:43410", tokenId: 9, startTime: "2026-12-02T01:00:00Z" },
+      ],
+      candidates: [
+        { root: "/fast-note-sync/native", relativePath: "doge", path: "/fast-note-sync/native/doge", hasStateFile: true, alreadyAdopted: false },
+      ],
+      scanTruncated: false,
+    })
+
+    setup()
+    expect(await screen.findByText(/允许同步的目录范围（安全白名单）/)).toBeInTheDocument()
+    expect(screen.getByText(/Docker 部署需先将宿主机目录挂载进容器/)).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole("button", { name: /从旧版 FastNodeSync-CLI 迁移与处置引导/ }))
+    fireEvent.click(screen.getByRole("button", { name: "一键复制迁移与拆除提示词给智能体" }))
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1))
+
+    const prompt = writeText.mock.calls[0][0] as string
+    expect(prompt).toContain("nas-cli (fns-cli 1.4.2")
+    expect(prompt).toContain("/fast-note-sync/native/doge")
+    expect(prompt).toContain("五阶段迁移与拆除流程")
+    expect(prompt).toContain("<YOUR_ADMIN_API_TOKEN>")
+    expect(prompt).not.toContain("test-token")
+  })
 })

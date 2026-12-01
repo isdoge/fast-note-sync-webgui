@@ -16,6 +16,7 @@ import env from "@/env"
 import { cn } from "@/lib/utils"
 import { copyText } from "@/lib/utils/clipboard"
 import { matchAllowedRoot, parseLegacyCliConfig, suggestMappingName } from "@/lib/utils/legacy-cli-config"
+import { buildMigrationAgentPrompt } from "@/lib/utils/migration-agent-prompt"
 import type { NativeDirectoryAction, NativeDirectoryConflict, NativeDirectoryConflictAction, NativeDirectoryMapping, NativeDirectoryMappingDraft, NativeDirectoryMappingRequest, NativeDirectoryMigrationCheck, NativeDirectoryOverview, NativeDirectoryScanPreview, NativeDirectoryStatus } from "@/lib/types/native-directory"
 import type { UserInfo } from "@/lib/types/user"
 import type { VaultType } from "@/lib/types/vault"
@@ -227,7 +228,7 @@ function ScanPreviewDialog({ preview, onClose }: { preview: NativeDirectoryScanP
 }
 
 export function NativeDirectorySettings() {
-  const { t } = useTranslation()
+  const { t, i18n } = useTranslation()
   const { getOverview, getMigrationCheck, saveSettings, deleteMapping, runAction: requestAction, getConflicts, resolveConflict: requestConflictResolution } = useNativeDirectoryHandle()
   const [overview, setOverview] = useState<NativeDirectoryOverview>({ enabled: false, allowedRoots: [], mappings: [] })
   const [migrationCheck, setMigrationCheck] = useState<NativeDirectoryMigrationCheck | null>(null)
@@ -463,6 +464,22 @@ export function NativeDirectorySettings() {
     "```",
   ].join("\n")
 
+  const migrationAgentPrompt = buildMigrationAgentPrompt({
+    serverBaseUrl,
+    allowedRoots: overview.allowedRoots,
+    onlineLegacyClients,
+    candidates: legacyCandidates,
+    existingMappings: overview.mappings.map((item) => ({
+      id: item.id,
+      name: item.name,
+      path: item.path,
+      vaultName: item.vaultName,
+      mode: item.mode,
+      enabled: item.enabled,
+    })),
+    language: i18n?.language || "zh-CN",
+  })
+
   if (loading) return <div className="flex justify-center py-16 text-muted-foreground"><Loader2 className="mr-2 h-5 w-5 animate-spin" />{t("ui.common.loading")}</div>
 
   return <div className="space-y-5">
@@ -491,6 +508,14 @@ export function NativeDirectorySettings() {
       </button>
       {migrationOpen && <div className="space-y-3 border-t px-4 py-3 text-xs text-muted-foreground">
         <p>{t("ui.nativeDirectory.migration.subtitle")}</p>
+        <div className="rounded-lg border border-primary/25 bg-primary/5 p-3 space-y-2">
+          <div className="font-medium text-foreground">{t("ui.nativeDirectory.migration.agentPromptTitle")}</div>
+          <p>{t("ui.nativeDirectory.migration.agentPromptDesc")}</p>
+          <Button type="button" size="sm" variant="secondary" onClick={() => void handleCopy("migration-agent", migrationAgentPrompt)}>
+            {copiedKey === "migration-agent" ? <Check className="mr-1.5 h-3.5 w-3.5 text-emerald-500" /> : <Copy className="mr-1.5 h-3.5 w-3.5" />}
+            {t("ui.nativeDirectory.migration.copyAgentPrompt")}
+          </Button>
+        </div>
         <div className="rounded-lg border border-border/60 bg-muted/30 p-3 space-y-2">
           <div className="font-medium text-foreground">{t("ui.nativeDirectory.migration.detectStatusTitle")}</div>
           {onlineLegacyClients.length === 0 ? <p className="text-emerald-700 dark:text-emerald-300">{t("ui.nativeDirectory.migration.noOnlineClients")}</p> : <p className="text-amber-700 dark:text-amber-300">{t("ui.nativeDirectory.migration.onlineWarningDesc")}</p>}
