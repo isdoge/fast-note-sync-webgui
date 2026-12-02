@@ -95,12 +95,21 @@ export interface NativeDirectoryLegacyClient {
   startTime: string
 }
 
+export interface NativeDirectoryLegacyConfigHint {
+  vaultName?: string
+  includeNotes?: boolean
+  includeAttachments?: boolean
+  includeSettings?: boolean
+  excludePatterns?: string[]
+}
+
 export interface NativeDirectoryLegacyCandidate {
   root: string
   relativePath: string
   path: string
   hasStateFile: boolean
   alreadyAdopted: boolean
+  suggestedConfig?: NativeDirectoryLegacyConfigHint
 }
 
 export interface NativeDirectoryMigrationCheck {

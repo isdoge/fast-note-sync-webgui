@@ -17,11 +17,12 @@ import { cn } from "@/lib/utils"
 import { copyText } from "@/lib/utils/clipboard"
 import { matchAllowedRoot, parseLegacyCliConfig, suggestMappingName } from "@/lib/utils/legacy-cli-config"
 import { buildMigrationAgentPrompt } from "@/lib/utils/migration-agent-prompt"
-import type { NativeDirectoryAction, NativeDirectoryConflict, NativeDirectoryConflictAction, NativeDirectoryMapping, NativeDirectoryMappingDraft, NativeDirectoryMappingRequest, NativeDirectoryMigrationCheck, NativeDirectoryOverview, NativeDirectoryScanPreview, NativeDirectoryStatus } from "@/lib/types/native-directory"
+import type { NativeDirectoryAction, NativeDirectoryConflict, NativeDirectoryConflictAction, NativeDirectoryLegacyCandidate, NativeDirectoryMapping, NativeDirectoryMappingDraft, NativeDirectoryMappingRequest, NativeDirectoryMigrationCheck, NativeDirectoryOverview, NativeDirectoryScanPreview, NativeDirectoryStatus } from "@/lib/types/native-directory"
 import type { UserInfo } from "@/lib/types/user"
 import type { VaultType } from "@/lib/types/vault"
 
 const ACTIVE_STATUSES: NativeDirectoryStatus[] = ["running", "scanning"]
+const DEFAULT_EXCLUDE_PATTERNS = [".git/**", ".trash/**", "*.tmp"]
 const toArray = <T,>(value: T[] | null | undefined): T[] => (Array.isArray(value) ? value : [])
 const normalizeOverview = (data: NativeDirectoryOverview | null | undefined): NativeDirectoryOverview => ({
   enabled: Boolean(data?.enabled),
@@ -49,7 +50,7 @@ function MappingForm({ mapping, draft, allowedRoots, onSaved, onCancel }: { mapp
     includeAttachments: mapping?.includeAttachments ?? draft?.includeAttachments ?? true,
     includeFolders: mapping?.includeFolders ?? true,
     includeSettings: mapping?.includeSettings ?? draft?.includeSettings ?? false,
-    excludePatterns: toArray(mapping?.excludePatterns ?? draft?.excludePatterns).join("\n"),
+    excludePatterns: toArray(mapping ? mapping.excludePatterns : (draft?.excludePatterns !== undefined ? draft.excludePatterns : DEFAULT_EXCLUDE_PATTERNS)).join("\n"),
     enabled: mapping?.enabled ?? false,
   })
 
@@ -98,6 +99,14 @@ function MappingForm({ mapping, draft, allowedRoots, onSaved, onCancel }: { mapp
   }, [draft, form.uid, getVaults, mapping, t])
 
   const isLocked = Boolean(mapping?.initialized)
+  const previewPath = form.root
+    ? (() => {
+        const cleanRoot = form.root.trim() === "/" ? "/" : form.root.trim().replace(/\/+$/, "")
+        const cleanRel = form.relativePath.trim().replace(/\\/g, "/").replace(/^\/+/, "").replace(/\/+$/, "")
+        if (!cleanRel) return cleanRoot
+        return cleanRoot === "/" ? `/${cleanRel}` : `${cleanRoot}/${cleanRel}`
+      })()
+    : ""
 
   const update = <K extends keyof typeof form>(key: K, value: (typeof form)[K]) => {
     setForm((current) => ({ ...current, [key]: value }))
@@ -169,14 +178,21 @@ function MappingForm({ mapping, draft, allowedRoots, onSaved, onCancel }: { mapp
         </div>
         <div className="space-y-2">
           <Label>{t("ui.nativeDirectory.form.allowedRoot")}</Label>
-          <Select value={form.root} onValueChange={(value) => { if (!value) return; update("root", value) }} disabled={allowedRoots.length === 0 || isLocked}>
-            <SelectTrigger><SelectValue placeholder={t("ui.nativeDirectory.form.selectRoot")} /></SelectTrigger>
-            <SelectContent>{allowedRoots.map((root) => <SelectItem key={root} value={root}>{root}</SelectItem>)}</SelectContent>
-          </Select>
+          {allowedRoots.length === 1 ? (
+            <p className="rounded-md border bg-background/60 px-3 py-2 font-mono text-xs text-foreground">
+              {t("ui.nativeDirectory.form.singleRootHint", { root: form.root || allowedRoots[0] })}
+            </p>
+          ) : (
+            <Select value={form.root} onValueChange={(value) => { if (!value) return; update("root", value) }} disabled={allowedRoots.length === 0 || isLocked}>
+              <SelectTrigger><SelectValue placeholder={t("ui.nativeDirectory.form.selectRoot")} /></SelectTrigger>
+              <SelectContent>{allowedRoots.map((root) => <SelectItem key={root} value={root}>{root}</SelectItem>)}</SelectContent>
+            </Select>
+          )}
         </div>
         <div className="space-y-2 sm:col-span-2">
           <Label htmlFor="native-path">{t("ui.nativeDirectory.form.relativePath")}</Label>
           <Input id="native-path" value={form.relativePath} disabled={isLocked} onChange={(event) => update("relativePath", event.target.value)} placeholder={t("ui.nativeDirectory.form.pathPlaceholder")} />
+          {previewPath && <p className="font-mono text-xs text-foreground">{t("ui.nativeDirectory.form.finalPathPreview", { path: previewPath })}</p>}
           <p className="text-xs text-muted-foreground">{t("ui.nativeDirectory.form.rootHelp")}</p>
         </div>
         <div className="space-y-2 sm:col-span-2">
@@ -256,6 +272,7 @@ export function NativeDirectorySettings() {
   const [loadingConflicts, setLoadingConflicts] = useState(false)
   const [conflictAction, setConflictAction] = useState<{ conflict: NativeDirectoryConflict; action: NativeDirectoryConflictAction } | null>(null)
   const [migrationOpen, setMigrationOpen] = useState(false)
+  const [yamlPasteOpen, setYamlPasteOpen] = useState(false)
   const [legacyYaml, setLegacyYaml] = useState("")
   const [yamlFeedback, setYamlFeedback] = useState<{ kind: "info" | "warn"; text: string } | null>(null)
   const [cliGuideOpen, setCliGuideOpen] = useState(false)
@@ -390,13 +407,26 @@ export function NativeDirectorySettings() {
     setFormMapping(null)
   }
 
-  const applyCandidate = (candidate: { root: string; relativePath: string; path: string }) => {
+  const applyCandidate = (candidate: NativeDirectoryLegacyCandidate) => {
+    const cfg = candidate.suggestedConfig
+    const fallbackName = suggestMappingName(cfg?.vaultName, candidate.relativePath, candidate.path)
     openNewFormWithDraft({
-      name: suggestMappingName(undefined, candidate.relativePath, candidate.path),
+      name: fallbackName,
+      vaultNameHint: cfg?.vaultName?.trim() || suggestMappingName(undefined, candidate.relativePath, candidate.path),
       root: candidate.root,
       relativePath: candidate.relativePath,
+      includeNotes: cfg?.includeNotes,
+      includeAttachments: cfg?.includeAttachments,
+      includeSettings: cfg?.includeSettings,
+      excludePatterns: cfg?.excludePatterns && cfg.excludePatterns.length > 0 ? cfg.excludePatterns : DEFAULT_EXCLUDE_PATTERNS,
     })
-    setYamlFeedback({ kind: "info", text: t("ui.nativeDirectory.migration.candidateApplied", { path: candidate.path }) })
+    setYamlFeedback({
+      kind: "info",
+      text: t(
+        cfg ? "ui.nativeDirectory.migration.candidateAppliedWithConfig" : "ui.nativeDirectory.migration.candidateApplied",
+        { path: candidate.path },
+      ),
+    })
   }
 
   const parseAndPrefillYaml = () => {
@@ -414,7 +444,7 @@ export function NativeDirectorySettings() {
       includeNotes: parsed.includeNotes,
       includeAttachments: parsed.includeAttachments,
       includeSettings: parsed.includeSettings,
-      excludePatterns: parsed.excludePatterns,
+      excludePatterns: parsed.excludePatterns.length > 0 ? parsed.excludePatterns : undefined,
     })
     setLegacyYaml("")
     if (overview.allowedRoots.length === 0) {
@@ -548,6 +578,7 @@ export function NativeDirectorySettings() {
                 <div className="break-all font-mono text-foreground">{candidate.path}</div>
                 <div className="flex flex-wrap gap-1.5">
                   <Badge variant="outline">.fns_state.json</Badge>
+                  {candidate.suggestedConfig && <Badge variant="outline">{t("ui.nativeDirectory.migration.configDetectedBadge")}</Badge>}
                   {candidate.alreadyAdopted && <Badge variant="secondary">{t("ui.nativeDirectory.migration.alreadyAdopted")}</Badge>}
                 </div>
               </div>
@@ -556,15 +587,21 @@ export function NativeDirectorySettings() {
             {migrationCheck?.scanTruncated && <p className="text-amber-700 dark:text-amber-300">{t("ui.nativeDirectory.migration.scanTruncated")}</p>}
           </div>}
         </div>
-        <div className="rounded-lg border border-border/60 bg-muted/30 p-3 space-y-2">
-          <Label htmlFor="legacy-cli-yaml" className="text-xs font-medium text-foreground">{t("ui.nativeDirectory.migration.yamlLabel")}</Label>
-          <p>{t("ui.nativeDirectory.migration.yamlPrivacyHelp")}</p>
-          <Textarea id="legacy-cli-yaml" rows={5} value={legacyYaml} onChange={(event) => setLegacyYaml(event.target.value)} placeholder={t("ui.nativeDirectory.migration.yamlPlaceholder")} className="font-mono text-xs" />
-          <div className="flex flex-wrap items-center gap-2">
-            <Button type="button" size="sm" variant="secondary" disabled={!legacyYaml.trim()} onClick={parseAndPrefillYaml}>{t("ui.nativeDirectory.migration.yamlParseButton")}</Button>
-            {legacyYaml && <Button type="button" size="sm" variant="ghost" onClick={() => setLegacyYaml("")}>{t("ui.common.cancel")}</Button>}
-          </div>
-          {yamlFeedback && <p role="status" className={cn("rounded-md p-2 text-xs", yamlFeedback.kind === "warn" ? "border border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300" : "border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300")}>{yamlFeedback.text}</p>}
+        {yamlFeedback && <p role="status" className={cn("rounded-md p-2 text-xs", yamlFeedback.kind === "warn" ? "border border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300" : "border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300")}>{yamlFeedback.text}</p>}
+        <div className="rounded-lg border border-border/60 bg-muted/30">
+          <button type="button" aria-expanded={yamlPasteOpen} onClick={() => setYamlPasteOpen((prev) => !prev)} className="flex w-full items-center justify-between gap-2 p-3 text-left text-xs font-medium text-foreground hover:bg-muted/40">
+            <span>{t("ui.nativeDirectory.migration.yamlToggleTitle")}</span>
+            {yamlPasteOpen ? <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" /> : <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />}
+          </button>
+          {yamlPasteOpen && <div className="space-y-2 border-t border-border/60 p-3">
+            <Label htmlFor="legacy-cli-yaml" className="text-xs font-medium text-foreground">{t("ui.nativeDirectory.migration.yamlLabel")}</Label>
+            <p>{t("ui.nativeDirectory.migration.yamlPrivacyHelp")}</p>
+            <Textarea id="legacy-cli-yaml" rows={5} value={legacyYaml} onChange={(event) => setLegacyYaml(event.target.value)} placeholder={t("ui.nativeDirectory.migration.yamlPlaceholder")} className="font-mono text-xs" />
+            <div className="flex flex-wrap items-center gap-2">
+              <Button type="button" size="sm" variant="secondary" disabled={!legacyYaml.trim()} onClick={parseAndPrefillYaml}>{t("ui.nativeDirectory.migration.yamlParseButton")}</Button>
+              {legacyYaml && <Button type="button" size="sm" variant="ghost" onClick={() => setLegacyYaml("")}>{t("ui.common.cancel")}</Button>}
+            </div>
+          </div>}
         </div>
         <ol className="space-y-1.5 text-foreground/90">
           <li>{t("ui.nativeDirectory.migration.step1")}</li>

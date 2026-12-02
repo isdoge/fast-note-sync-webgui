@@ -105,7 +105,7 @@ describe("NativeDirectorySettings", () => {
     mocks.getVaults.mockResolvedValue([{ id: "3", vault: "博客" }])
     setup()
     fireEvent.click(await screen.findByRole("button", { name: "编辑" }))
-    const relativePath = await screen.findByLabelText("根目录下的相对路径")
+    const relativePath = await screen.findByLabelText("保存子目录（可选）")
     expect(relativePath).toHaveValue("notes/blog")
     fireEvent.change(screen.getByLabelText("映射名称"), { target: { value: "博客映射" } })
     fireEvent.click(screen.getByRole("button", { name: "保存" }))
@@ -148,7 +148,7 @@ describe("NativeDirectorySettings", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "编辑" }))
     expect(await screen.findByText(/已接管基线的映射不能修改用户/)).toBeInTheDocument()
-    expect(screen.getByLabelText("根目录下的相对路径")).toBeDisabled()
+    expect(screen.getByLabelText("保存子目录（可选）")).toBeDisabled()
 
     fireEvent.click(screen.getByRole("button", { name: "新增" }))
     await screen.findByLabelText("映射名称")
@@ -218,7 +218,8 @@ describe("NativeDirectorySettings", () => {
     fireEvent.click(screen.getByRole("button", { name: "填入映射表单" }))
 
     expect(await screen.findByLabelText("映射名称")).toHaveValue("vault")
-    expect(screen.getByLabelText("根目录下的相对路径")).toHaveValue("legacy/vault")
+    expect(screen.getByLabelText("保存子目录（可选）")).toHaveValue("legacy/vault")
+    expect(screen.getByLabelText("排除规则")).toHaveValue(".git/**\n.trash/**\n*.tmp")
     expect(screen.getByRole("checkbox", { name: "启用此映射" })).not.toBeChecked()
   })
 
@@ -229,6 +230,9 @@ describe("NativeDirectorySettings", () => {
 
     setup()
     fireEvent.click(await screen.findByRole("button", { name: /从旧版 FastNodeSync-CLI 迁移与处置引导/ }))
+    const yamlToggle = screen.getByRole("button", { name: /可选：手动粘贴旧 config\.yaml/ })
+    expect(yamlToggle).toHaveAttribute("aria-expanded", "false")
+    fireEvent.click(yamlToggle)
     const yamlBox = screen.getByLabelText(/粘贴旧版 FastNodeSync-CLI 的 config\.yaml/)
     fireEvent.change(yamlBox, {
       target: {
@@ -252,7 +256,7 @@ describe("NativeDirectorySettings", () => {
     expect(document.body.textContent).not.toContain("top-secret-should-not-remain")
     expect(screen.getByText(/自动忽略敏感凭据/)).toBeInTheDocument()
     expect(await screen.findByLabelText("映射名称")).toHaveValue("doge")
-    expect(screen.getByLabelText("根目录下的相对路径")).toHaveValue("doge-vault")
+    expect(screen.getByLabelText("保存子目录（可选）")).toHaveValue("doge-vault")
     await waitFor(() => expect(mocks.getVaults).toHaveBeenCalledWith(2))
     await waitFor(() => expect(screen.getByRole("button", { name: "保存" })).not.toBeDisabled())
     fireEvent.click(screen.getByRole("button", { name: "保存" }))
@@ -314,7 +318,7 @@ describe("NativeDirectorySettings", () => {
     })
 
     setup()
-    expect(await screen.findByText(/允许同步的目录范围（安全白名单）/)).toBeInTheDocument()
+    expect(await screen.findByText(/允许同步的目录（安全白名单）/)).toBeInTheDocument()
     expect(screen.getByText(/Docker 部署需先将宿主机目录挂载进容器/)).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole("button", { name: /从旧版 FastNodeSync-CLI 迁移与处置引导/ }))
@@ -363,6 +367,7 @@ describe("NativeDirectorySettings", () => {
     expect(await screen.findByRole("heading", { name: "本地目录 / CLI" })).toBeInTheDocument()
 
     fireEvent.click(screen.getByRole("button", { name: /从旧版 FastNodeSync-CLI 迁移与处置引导/ }))
+    fireEvent.click(screen.getByRole("button", { name: /可选：手动粘贴旧 config\.yaml/ }))
     const yamlBox = screen.getByLabelText(/粘贴旧版 FastNodeSync-CLI 的 config\.yaml/)
     fireEvent.change(yamlBox, { target: { value: sampleYaml } })
 
@@ -389,6 +394,7 @@ describe("NativeDirectorySettings", () => {
 
     setup()
     fireEvent.click(await screen.findByRole("button", { name: /从旧版 FastNodeSync-CLI 迁移与处置引导/ }))
+    fireEvent.click(screen.getByRole("button", { name: /可选：手动粘贴旧 config\.yaml/ }))
     fireEvent.change(screen.getByLabelText(/粘贴旧版 FastNodeSync-CLI 的 config\.yaml/), {
       target: { value: "server:\n  vault: doge\nsync:\n  watch_path: ./vault\n" },
     })
@@ -397,5 +403,65 @@ describe("NativeDirectorySettings", () => {
     await waitFor(() => expect(mocks.getVaults).toHaveBeenCalledWith(1))
     expect(await screen.findByLabelText("映射名称")).toHaveValue("doge")
     expect(screen.getByRole("button", { name: "保存" })).toBeDisabled()
+  })
+
+  it("hides allowedRoot dropdown when single root is configured and updates live final path preview", async () => {
+    mocks.getUsers.mockResolvedValue([{ uid: 1, username: "doge" }])
+    mocks.getVaults.mockResolvedValue([{ id: "5", vault: "doge" }])
+    mocks.getOverview.mockResolvedValue({ enabled: true, allowedRoots: ["/fast-note-sync/native"], mappings: [] })
+
+    setup()
+    fireEvent.click(await screen.findByRole("button", { name: "新增" }))
+    await screen.findByLabelText("映射名称")
+
+    // User + Vault + Sync mode = 3 comboboxes (no root selector).
+    expect(screen.getAllByRole("combobox")).toHaveLength(3)
+    expect(screen.getByText("仅配置了一个允许目录，已自动选中：/fast-note-sync/native")).toBeInTheDocument()
+    expect(screen.getByText("最终同步目录（容器内路径）：/fast-note-sync/native")).toBeInTheDocument()
+    expect(screen.getByLabelText("排除规则")).toHaveValue(".git/**\n.trash/**\n*.tmp")
+
+    fireEvent.change(screen.getByLabelText("保存子目录（可选）"), { target: { value: "notes/blog" } })
+    expect(screen.getByText("最终同步目录（容器内路径）：/fast-note-sync/native/notes/blog")).toBeInTheDocument()
+  })
+
+  it("auto-fills defaults from server suggestedConfig and shows badge while keeping manual YAML paste collapsed", async () => {
+    mocks.getUsers.mockResolvedValue([{ uid: 1, username: "doge" }])
+    mocks.getVaults.mockResolvedValue([{ id: "9", vault: "doge" }])
+    mocks.getOverview.mockResolvedValue({ enabled: true, allowedRoots: ["/fast-note-sync/legacy"], mappings: [] })
+    mocks.getMigrationCheck.mockResolvedValue({
+      onlineLegacyClients: [],
+      candidates: [
+        {
+          root: "/fast-note-sync/legacy",
+          relativePath: "vault",
+          path: "/fast-note-sync/legacy/vault",
+          hasStateFile: true,
+          alreadyAdopted: false,
+          suggestedConfig: {
+            vaultName: "doge",
+            includeNotes: true,
+            includeAttachments: false,
+            includeSettings: true,
+            excludePatterns: [".git/**", ".qoder/**"],
+          },
+        },
+      ],
+      scanTruncated: false,
+    })
+
+    setup()
+    fireEvent.click(await screen.findByRole("button", { name: /从旧版 FastNodeSync-CLI 迁移与处置引导/ }))
+    expect(screen.getByRole("button", { name: /可选：手动粘贴旧 config\.yaml/ })).toHaveAttribute("aria-expanded", "false")
+    expect(screen.queryByLabelText(/粘贴旧版 FastNodeSync-CLI 的 config\.yaml/)).not.toBeInTheDocument()
+    expect(screen.getByText("已读取非敏感配置默认值")).toBeInTheDocument()
+
+    fireEvent.click(screen.getByRole("button", { name: "填入映射表单" }))
+    expect(await screen.findByText(/邻近旧配置自动预填笔记库与同步选项/)).toBeInTheDocument()
+    expect(screen.getByLabelText("映射名称")).toHaveValue("doge")
+    expect(screen.getByRole("checkbox", { name: "笔记" })).toBeChecked()
+    expect(screen.getByRole("checkbox", { name: "附件" })).not.toBeChecked()
+    expect(screen.getByRole("checkbox", { name: "库配置" })).toBeChecked()
+    expect(screen.getByLabelText("排除规则")).toHaveValue(".git/**\n.qoder/**")
+    await waitFor(() => expect(mocks.getVaults).toHaveBeenCalledWith(1))
   })
 })
