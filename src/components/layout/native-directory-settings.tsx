@@ -179,7 +179,7 @@ function MappingForm({ mapping, draft, allowedRoots, onSaved, onCancel }: { mapp
         <div className="space-y-2">
           <Label>{t("ui.nativeDirectory.form.allowedRoot")}</Label>
           {allowedRoots.length === 1 ? (
-            <p className="rounded-md border bg-background/60 px-3 py-2 font-mono text-xs text-foreground">
+            <p className="break-all rounded-md border bg-background/60 px-3 py-2 font-mono text-xs text-foreground">
               {t("ui.nativeDirectory.form.singleRootHint", { root: form.root || allowedRoots[0] })}
             </p>
           ) : (
@@ -192,7 +192,7 @@ function MappingForm({ mapping, draft, allowedRoots, onSaved, onCancel }: { mapp
         <div className="space-y-2 sm:col-span-2">
           <Label htmlFor="native-path">{t("ui.nativeDirectory.form.relativePath")}</Label>
           <Input id="native-path" value={form.relativePath} disabled={isLocked} onChange={(event) => update("relativePath", event.target.value)} placeholder={t("ui.nativeDirectory.form.pathPlaceholder")} />
-          {previewPath && <p className="font-mono text-xs text-foreground">{t("ui.nativeDirectory.form.finalPathPreview", { path: previewPath })}</p>}
+          {previewPath && <p className="break-all font-mono text-xs text-foreground">{t("ui.nativeDirectory.form.finalPathPreview", { path: previewPath })}</p>}
           <p className="text-xs text-muted-foreground">{t("ui.nativeDirectory.form.rootHelp")}</p>
         </div>
         <div className="space-y-2 sm:col-span-2">
