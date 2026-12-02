@@ -476,6 +476,8 @@ export function NativeDirectorySettings() {
 
   const onlineLegacyClients = toArray(migrationCheck?.onlineLegacyClients)
   const legacyCandidates = toArray(migrationCheck?.candidates)
+  const hasLegacyCli = onlineLegacyClients.length > 0 || legacyCandidates.length > 0
+  const showMigrationGuide = hasLegacyCli || migrationOpen
   const serverBaseUrl = (env.API_URL || (typeof window !== "undefined" ? window.location.origin : "")).replace(/\/+$/, "") || "<YOUR_SERVER_URL>"
   const firstMapping = overview.mappings[0]
   const exampleMappingId = firstMapping ? String(firstMapping.id) : "<MAPPING_ID>"
@@ -516,7 +518,7 @@ export function NativeDirectorySettings() {
     "```",
   ].join("\n")
 
-  const migrationAgentPrompt = buildMigrationAgentPrompt({
+  const migrationAgentPrompt = showMigrationGuide ? buildMigrationAgentPrompt({
     serverBaseUrl,
     allowedRoots: overview.allowedRoots,
     onlineLegacyClients,
@@ -530,7 +532,7 @@ export function NativeDirectorySettings() {
       enabled: item.enabled,
     })),
     language: i18n?.language || "zh-CN",
-  })
+  }) : ""
 
   if (loading) return <div className="flex justify-center py-16 text-muted-foreground"><Loader2 className="mr-2 h-5 w-5 animate-spin" />{t("ui.common.loading")}</div>
 
@@ -553,6 +555,7 @@ export function NativeDirectorySettings() {
       <Button size="sm" onClick={saveGlobalSettings} disabled={savingSettings}>{savingSettings && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{t("ui.settings.saveSettings")}</Button>
     </div>
     <div className="rounded-lg border border-primary/20 bg-primary/5 p-3 text-xs text-muted-foreground"><span className="font-medium text-foreground">{t("ui.nativeDirectory.allowedRoots")}: </span>{overview.allowedRoots.length ? overview.allowedRoots.join(" · ") : t("ui.nativeDirectory.noAllowedRoots")}<p className="mt-1">{t("ui.nativeDirectory.allowedRootsHelp")}</p></div>
+    {showMigrationGuide && (
     <div className="rounded-xl border bg-background/60">
       <button type="button" aria-expanded={migrationOpen} onClick={() => setMigrationOpen((prev) => !prev)} className="flex w-full items-center justify-between gap-2 p-3 text-left text-sm font-medium hover:bg-muted/40">
         <span className="flex items-center gap-2"><Info className="h-4 w-4 text-primary" />{t("ui.nativeDirectory.migration.title")}</span>
@@ -615,6 +618,7 @@ export function NativeDirectorySettings() {
         </div>
       </div>}
     </div>
+    )}
     <div className="flex items-center justify-between"><h3 className="font-semibold">{t("ui.nativeDirectory.mappings")}</h3><Button size="sm" disabled={overview.allowedRoots.length === 0} onClick={() => openNewFormWithDraft(null)}><Plus className="mr-2 h-4 w-4" />{t("ui.common.add")}</Button></div>
     {formMapping !== undefined && <MappingForm key={formMapping?.id ?? (formDraft ? JSON.stringify(formDraft) : "new")} mapping={formMapping ?? undefined} draft={formDraft} allowedRoots={overview.allowedRoots} onSaved={() => { setFormMapping(undefined); setFormDraft(null); void loadOverview() }} onCancel={() => { setFormMapping(undefined); setFormDraft(null) }} />}
     {overview.mappings.length === 0 ? <div className="rounded-xl border border-dashed py-10 text-center text-sm text-muted-foreground">{t("ui.nativeDirectory.empty")}</div> : <div className="space-y-3">{overview.mappings.map((mapping) => <div key={mapping.id} className="space-y-3 rounded-xl border bg-background/60 p-4">

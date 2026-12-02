@@ -178,6 +178,13 @@ describe("NativeDirectorySettings", () => {
   })
 
   it("renders truncation notice in scan preview and expands old CLI migration guide", async () => {
+    mocks.getMigrationCheck.mockResolvedValue({
+      onlineLegacyClients: [
+        { uid: "2", clientName: "nas-cli", clientType: "fns-cli", clientVersion: "1.4.2", remoteAddr: "127.0.0.1:45122", tokenId: 9, startTime: "2026-12-01T10:00:00Z" },
+      ],
+      candidates: [],
+      scanTruncated: false,
+    })
     mocks.runAction.mockResolvedValue({
       action: "scan",
       mapping,
@@ -226,6 +233,13 @@ describe("NativeDirectorySettings", () => {
   it("parses pasted legacy config.yaml locally without retaining secrets and pre-fills form", async () => {
     mocks.getUsers.mockResolvedValue([{ uid: 2, username: "doge" }])
     mocks.getVaults.mockResolvedValue([{ id: "8", vault: "doge" }])
+    mocks.getMigrationCheck.mockResolvedValue({
+      onlineLegacyClients: [
+        { uid: "2", clientName: "nas-cli", clientType: "fns-cli", clientVersion: "1.4.2", remoteAddr: "127.0.0.1:45122", tokenId: 9, startTime: "2026-12-01T10:00:00Z" },
+      ],
+      candidates: [],
+      scanTruncated: false,
+    })
     mocks.saveMapping.mockResolvedValue({ ...mapping, id: 12 })
 
     setup()
@@ -337,6 +351,13 @@ describe("NativeDirectorySettings", () => {
     mocks.getUsers.mockResolvedValue([{ uid: 1, username: "doge" }])
     mocks.getVaults.mockResolvedValue([{ id: "5", vault: "doge" }])
     mocks.getOverview.mockResolvedValue({ enabled: false, allowedRoots: [], mappings: [] })
+    mocks.getMigrationCheck.mockResolvedValue({
+      onlineLegacyClients: [
+        { uid: "1", clientName: "nas-cli", clientType: "fns-cli", clientVersion: "1.4.2", remoteAddr: "127.0.0.1:45122", tokenId: 9, startTime: "2026-12-01T10:00:00Z" },
+      ],
+      candidates: [],
+      scanTruncated: false,
+    })
 
     const sampleYaml = [
       "server:",
@@ -391,6 +412,13 @@ describe("NativeDirectorySettings", () => {
     mocks.getUsers.mockResolvedValue([{ uid: 1, username: "admin" }])
     mocks.getVaults.mockResolvedValueOnce(null as unknown as VaultType[])
     mocks.getOverview.mockResolvedValue({ enabled: false, allowedRoots: [], mappings: [] })
+    mocks.getMigrationCheck.mockResolvedValue({
+      onlineLegacyClients: [
+        { uid: "1", clientName: "nas-cli", clientType: "fns-cli", clientVersion: "1.4.2", remoteAddr: "127.0.0.1:45122", tokenId: 9, startTime: "2026-12-01T10:00:00Z" },
+      ],
+      candidates: [],
+      scanTruncated: false,
+    })
 
     setup()
     fireEvent.click(await screen.findByRole("button", { name: /从旧版 FastNodeSync-CLI 迁移与处置引导/ }))
@@ -463,5 +491,21 @@ describe("NativeDirectorySettings", () => {
     expect(screen.getByRole("checkbox", { name: "库配置" })).toBeChecked()
     expect(screen.getByLabelText("排除规则")).toHaveValue(".git/**\n.qoder/**")
     await waitFor(() => expect(mocks.getVaults).toHaveBeenCalledWith(1))
+  })
+
+  it("hides legacy CLI migration guide and warnings when no legacy CLI or candidate is detected", async () => {
+    mocks.getOverview.mockResolvedValue({ enabled: true, allowedRoots: ["/srv/notes"], mappings: [] })
+    mocks.getMigrationCheck.mockResolvedValue({ onlineLegacyClients: [], candidates: [], scanTruncated: false })
+
+    setup()
+    expect(await screen.findByRole("heading", { name: "本地目录 / CLI" })).toBeInTheDocument()
+    expect(screen.getByRole("checkbox", { name: "启用本地目录同步" })).toBeInTheDocument()
+    expect(screen.getByText(/允许同步的目录（安全白名单）/)).toBeInTheDocument()
+    expect(screen.getByRole("heading", { name: "目录映射" })).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: /命令行与本地智能体调用速查/ })).toBeInTheDocument()
+
+    expect(screen.queryByRole("button", { name: /从旧版 FastNodeSync-CLI 迁移与处置引导/ })).toBeNull()
+    expect(screen.queryByText(/检测到 .* 旧版 FastNodeSync-CLI/)).toBeNull()
+    expect(screen.queryByText(/可选：手动粘贴旧 config\.yaml/)).toBeNull()
   })
 })
