@@ -272,6 +272,7 @@ export function NativeDirectorySettings() {
   const [loadingConflicts, setLoadingConflicts] = useState(false)
   const [conflictAction, setConflictAction] = useState<{ conflict: NativeDirectoryConflict; action: NativeDirectoryConflictAction } | null>(null)
   const [migrationOpen, setMigrationOpen] = useState(false)
+  const [setupGuideOpen, setSetupGuideOpen] = useState(false)
   const [yamlPasteOpen, setYamlPasteOpen] = useState(false)
   const [legacyYaml, setLegacyYaml] = useState("")
   const [yamlFeedback, setYamlFeedback] = useState<{ kind: "info" | "warn"; text: string } | null>(null)
@@ -518,6 +519,13 @@ export function NativeDirectorySettings() {
     "```",
   ].join("\n")
 
+  const setupConfigSnippet = [
+    t("ui.nativeDirectory.setupGuide.yamlComment"),
+    "native-directory:",
+    "  allowed-roots:",
+    "    - /data/notes",
+  ].join("\n")
+
   const migrationAgentPrompt = showMigrationGuide ? buildMigrationAgentPrompt({
     serverBaseUrl,
     allowedRoots: overview.allowedRoots,
@@ -554,7 +562,51 @@ export function NativeDirectorySettings() {
       <p className="text-xs text-muted-foreground">{t("ui.nativeDirectory.globalHelp")}</p>
       <Button size="sm" onClick={saveGlobalSettings} disabled={savingSettings}>{savingSettings && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}{t("ui.settings.saveSettings")}</Button>
     </div>
-    <div className="rounded-lg border border-primary/20 bg-primary/5 p-3 text-xs text-muted-foreground"><span className="font-medium text-foreground">{t("ui.nativeDirectory.allowedRoots")}: </span>{overview.allowedRoots.length ? overview.allowedRoots.join(" · ") : t("ui.nativeDirectory.noAllowedRoots")}<p className="mt-1">{t("ui.nativeDirectory.allowedRootsHelp")}</p></div>
+    <div className="rounded-lg border border-primary/20 bg-primary/5 p-3 text-xs text-muted-foreground space-y-2">
+      <div className="font-medium text-foreground">{t("ui.nativeDirectory.allowedRoots")}</div>
+      {overview.allowedRoots.length === 0 ? (
+        <>
+          <p>{t("ui.nativeDirectory.noAllowedRoots")}</p>
+          <div className="rounded-md border border-border/60 bg-background/60">
+            <button
+              type="button"
+              aria-expanded={setupGuideOpen}
+              onClick={() => setSetupGuideOpen((prev) => !prev)}
+              className="flex w-full items-center justify-between gap-2 p-2.5 text-left text-xs font-medium text-foreground hover:bg-muted/40"
+            >
+              <span>{t("ui.nativeDirectory.setupGuide.toggle")}</span>
+              {setupGuideOpen ? <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" /> : <ChevronRight className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />}
+            </button>
+            {setupGuideOpen && (
+              <div className="space-y-2 border-t border-border/60 p-2.5">
+                <div className="flex justify-end">
+                  <Button type="button" size="sm" variant="outline" onClick={() => void handleCopy("setup-guide", setupConfigSnippet)}>
+                    {copiedKey === "setup-guide" ? <Check className="mr-1.5 h-3.5 w-3.5 text-emerald-500" /> : <Copy className="mr-1.5 h-3.5 w-3.5" />}
+                    {t("ui.nativeDirectory.setupGuide.copy")}
+                  </Button>
+                </div>
+                <pre className="overflow-x-auto rounded border bg-muted/40 p-2 font-mono text-[11px] leading-relaxed text-foreground">{setupConfigSnippet}</pre>
+                <p>{t("ui.nativeDirectory.setupGuide.dockerHelp")}</p>
+              </div>
+            )}
+          </div>
+        </>
+      ) : overview.allowedRoots.length === 1 ? (
+        <>
+          <p className="break-all font-mono text-foreground">{overview.allowedRoots[0]}</p>
+          <p>{t("ui.nativeDirectory.allowedRootsHelpSingle")}</p>
+        </>
+      ) : (
+        <>
+          <ul className="space-y-1 font-mono text-foreground">
+            {overview.allowedRoots.map((root) => (
+              <li key={root} className="break-all">{root}</li>
+            ))}
+          </ul>
+          <p>{t("ui.nativeDirectory.allowedRootsHelp")}</p>
+        </>
+      )}
+    </div>
     {showMigrationGuide && (
     <div className="rounded-xl border bg-background/60">
       <button type="button" aria-expanded={migrationOpen} onClick={() => setMigrationOpen((prev) => !prev)} className="flex w-full items-center justify-between gap-2 p-3 text-left text-sm font-medium hover:bg-muted/40">
@@ -621,7 +673,7 @@ export function NativeDirectorySettings() {
     )}
     <div className="flex items-center justify-between"><h3 className="font-semibold">{t("ui.nativeDirectory.mappings")}</h3><Button size="sm" disabled={overview.allowedRoots.length === 0} onClick={() => openNewFormWithDraft(null)}><Plus className="mr-2 h-4 w-4" />{t("ui.common.add")}</Button></div>
     {formMapping !== undefined && <MappingForm key={formMapping?.id ?? (formDraft ? JSON.stringify(formDraft) : "new")} mapping={formMapping ?? undefined} draft={formDraft} allowedRoots={overview.allowedRoots} onSaved={() => { setFormMapping(undefined); setFormDraft(null); void loadOverview() }} onCancel={() => { setFormMapping(undefined); setFormDraft(null) }} />}
-    {overview.mappings.length === 0 ? <div className="rounded-xl border border-dashed py-10 text-center text-sm text-muted-foreground">{t("ui.nativeDirectory.empty")}</div> : <div className="space-y-3">{overview.mappings.map((mapping) => <div key={mapping.id} className="space-y-3 rounded-xl border bg-background/60 p-4">
+    {overview.mappings.length === 0 ? <div className="rounded-xl border border-dashed py-10 text-center text-sm text-muted-foreground">{overview.allowedRoots.length === 0 ? t("ui.nativeDirectory.emptyNoRoots") : t("ui.nativeDirectory.empty")}</div> : <div className="space-y-3">{overview.mappings.map((mapping) => <div key={mapping.id} className="space-y-3 rounded-xl border bg-background/60 p-4">
       <div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><h4 className="font-semibold">{mapping.name}</h4><Badge variant={mapping.status === "error" ? "destructive" : mapping.status === "disabled" || mapping.status === "paused" ? "secondary" : "outline"}>{t(`ui.nativeDirectory.status.${mapping.status}`)}</Badge>{!mapping.initialized && <Badge variant="secondary">{t("ui.nativeDirectory.unadoptedBadge")}</Badge>}</div><p className="mt-1 break-all font-mono text-xs text-muted-foreground">{mapping.path}</p></div><div className="flex gap-1"><Button variant="ghost" size="icon" onClick={() => { setFormDraft(null); setFormMapping(mapping) }} aria-label={t("ui.common.edit")}><Pencil className="h-4 w-4" /></Button><Button variant="ghost" size="icon" className="text-destructive" onClick={() => setDeleteId(mapping.id)} aria-label={t("ui.nativeDirectory.removeMapping")}><Trash2 className="h-4 w-4" /></Button></div></div>
       <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground"><span>{userName(mapping.uid)}</span><span>{vaultName(mapping)}</span><span>{t(`ui.nativeDirectory.mode.${mapping.mode}`)}</span></div>
       <div className="grid grid-cols-3 gap-2 text-center text-sm"><div className="rounded-lg bg-muted/40 p-2"><div>{mapping.pendingCount}</div><div className="text-xs text-muted-foreground">{t("ui.nativeDirectory.pending")}</div></div><div className="rounded-lg bg-muted/40 p-2"><div>{mapping.failedCount}</div><div className="text-xs text-muted-foreground">{t("ui.nativeDirectory.failed")}</div></div><button className="rounded-lg bg-muted/40 p-2 hover:bg-muted" onClick={() => setConflictMapping(mapping)}><div>{mapping.conflictCount}</div><div className="text-xs text-muted-foreground">{t("ui.nativeDirectory.conflicts.title")}</div></button></div>

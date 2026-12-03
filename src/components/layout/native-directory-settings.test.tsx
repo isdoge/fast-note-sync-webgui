@@ -332,8 +332,17 @@ describe("NativeDirectorySettings", () => {
     })
 
     setup()
-    expect(await screen.findByText(/允许同步的目录（安全白名单）/)).toBeInTheDocument()
-    expect(screen.getByText(/Docker 部署需先将宿主机目录挂载进容器/)).toBeInTheDocument()
+    expect(await screen.findByText("允许同步的文件夹")).toBeInTheDocument()
+    expect(screen.getByText(/尚未设置存放文件夹/)).toBeInTheDocument()
+    const setupToggle = screen.getByRole("button", { name: /怎么配置？（含复制示例）/ })
+    expect(setupToggle).toHaveAttribute("aria-expanded", "false")
+    fireEvent.click(setupToggle)
+    expect(setupToggle).toHaveAttribute("aria-expanded", "true")
+    expect(screen.getByText(/docker-compose\.yml/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "复制配置示例" }))
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1))
+    expect(writeText.mock.calls[0][0]).toContain("allowed-roots:")
+    writeText.mockClear()
 
     fireEvent.click(screen.getByRole("button", { name: /从旧版 FastNodeSync-CLI 迁移与处置引导/ }))
     fireEvent.click(screen.getByRole("button", { name: "一键复制迁移与拆除提示词给智能体" }))
@@ -403,7 +412,7 @@ describe("NativeDirectorySettings", () => {
     expect(screen.getByRole("checkbox", { name: "附件" })).toBeChecked()
     expect(screen.getByRole("checkbox", { name: "库配置" })).toBeChecked()
     expect(screen.getByLabelText("排除规则")).toHaveValue(".git/**\n.trash/**\n*.tmp\n.qoder/**")
-    expect(screen.getByText(/当前「保存」按钮暂不可用/)).toBeInTheDocument()
+    expect(screen.getByText(/当前暂无法保存/)).toBeInTheDocument()
     await waitFor(() => expect(mocks.getVaults).toHaveBeenCalledWith(1))
     expect(screen.getByRole("button", { name: "保存" })).toBeDisabled()
   })
@@ -444,12 +453,12 @@ describe("NativeDirectorySettings", () => {
 
     // User + Vault + Sync mode = 3 comboboxes (no root selector).
     expect(screen.getAllByRole("combobox")).toHaveLength(3)
-    expect(screen.getByText("仅配置了一个允许目录，已自动选中：/fast-note-sync/native")).toBeInTheDocument()
-    expect(screen.getByText("最终同步目录（容器内路径）：/fast-note-sync/native")).toBeInTheDocument()
+    expect(screen.getByText("已自动选中允许的文件夹：/fast-note-sync/native")).toBeInTheDocument()
+    expect(screen.getByText("最终同步路径：/fast-note-sync/native")).toBeInTheDocument()
     expect(screen.getByLabelText("排除规则")).toHaveValue(".git/**\n.trash/**\n*.tmp")
 
     fireEvent.change(screen.getByLabelText("保存子目录（可选）"), { target: { value: "notes/blog" } })
-    expect(screen.getByText("最终同步目录（容器内路径）：/fast-note-sync/native/notes/blog")).toBeInTheDocument()
+    expect(screen.getByText("最终同步路径：/fast-note-sync/native/notes/blog")).toBeInTheDocument()
   })
 
   it("auto-fills defaults from server suggestedConfig and shows badge while keeping manual YAML paste collapsed", async () => {
@@ -500,12 +509,34 @@ describe("NativeDirectorySettings", () => {
     setup()
     expect(await screen.findByRole("heading", { name: "本地目录 / CLI" })).toBeInTheDocument()
     expect(screen.getByRole("checkbox", { name: "启用本地目录同步" })).toBeInTheDocument()
-    expect(screen.getByText(/允许同步的目录（安全白名单）/)).toBeInTheDocument()
+    expect(screen.getByText("允许同步的文件夹")).toBeInTheDocument()
     expect(screen.getByRole("heading", { name: "目录映射" })).toBeInTheDocument()
     expect(screen.getByRole("button", { name: /命令行与本地智能体调用速查/ })).toBeInTheDocument()
 
     expect(screen.queryByRole("button", { name: /从旧版 FastNodeSync-CLI 迁移与处置引导/ })).toBeNull()
     expect(screen.queryByText(/检测到 .* 旧版 FastNodeSync-CLI/)).toBeNull()
     expect(screen.queryByText(/可选：手动粘贴旧 config\.yaml/)).toBeNull()
+  })
+
+  it("renders distinct plain-language states for 0, 1, and multiple allowed folders without middot joining", async () => {
+    mocks.getOverview.mockResolvedValue({ enabled: true, allowedRoots: [], mappings: [] })
+    const view = setup()
+    expect(await screen.findByText(/完成上方文件夹配置并重启服务后/)).toBeInTheDocument()
+    expect(screen.queryByText(/不会动到服务器其它位置/)).toBeNull()
+    view.unmount()
+
+    mocks.getOverview.mockResolvedValue({ enabled: true, allowedRoots: ["/data/notes"], mappings: [] })
+    const singleView = setup()
+    expect(await screen.findByText("/data/notes")).toBeInTheDocument()
+    expect(screen.getByText("网页端只能将笔记同步到该文件夹或其子文件夹内，不会动到服务器其它位置。")).toBeInTheDocument()
+    expect(screen.getByText(/还没有绑定任何文件夹/)).toBeInTheDocument()
+    singleView.unmount()
+
+    mocks.getOverview.mockResolvedValue({ enabled: true, allowedRoots: ["/data/notes", "/data/archive"], mappings: [] })
+    setup()
+    const listItems = await screen.findAllByRole("listitem")
+    expect(listItems.map((node) => node.textContent)).toEqual(["/data/notes", "/data/archive"])
+    expect(document.body.textContent).not.toContain("/data/notes · /data/archive")
+    expect(screen.getByText("网页端只能将笔记同步到上面列出的文件夹或其子文件夹内，不会动到服务器其它位置。")).toBeInTheDocument()
   })
 })
