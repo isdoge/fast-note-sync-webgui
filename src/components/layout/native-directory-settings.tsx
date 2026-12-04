@@ -17,12 +17,35 @@ import { cn } from "@/lib/utils"
 import { copyText } from "@/lib/utils/clipboard"
 import { matchAllowedRoot, parseLegacyCliConfig, suggestMappingName } from "@/lib/utils/legacy-cli-config"
 import { buildMigrationAgentPrompt } from "@/lib/utils/migration-agent-prompt"
-import type { NativeDirectoryAction, NativeDirectoryConflict, NativeDirectoryConflictAction, NativeDirectoryLegacyCandidate, NativeDirectoryMapping, NativeDirectoryMappingDraft, NativeDirectoryMappingRequest, NativeDirectoryMigrationCheck, NativeDirectoryOverview, NativeDirectoryScanPreview, NativeDirectoryStatus } from "@/lib/types/native-directory"
+import type { NativeDirectoryAction, NativeDirectoryConflict, NativeDirectoryConflictAction, NativeDirectoryLegacyCandidate, NativeDirectoryLegacyClient, NativeDirectoryMapping, NativeDirectoryMappingDraft, NativeDirectoryMappingRequest, NativeDirectoryMigrationCheck, NativeDirectoryOverview, NativeDirectoryScanPreview, NativeDirectoryStatus } from "@/lib/types/native-directory"
 import type { UserInfo } from "@/lib/types/user"
 import type { VaultType } from "@/lib/types/vault"
 
 const ACTIVE_STATUSES: NativeDirectoryStatus[] = ["running", "scanning"]
 const DEFAULT_EXCLUDE_PATTERNS = [".git/**", ".trash/**", "*.tmp"]
+type LegacyCliGuardPrompt = {
+  mapping: NativeDirectoryMapping
+  action: "enable" | "resume" | "rescan"
+  severity: "high" | "moderate"
+  clients: NativeDirectoryLegacyClient[]
+  overlappingPaths: string[]
+}
+
+const normalizeNativePath = (raw: string): string => {
+  const slash = raw.trim().replace(/\\/g, "/").replace(/\/+/g, "/")
+  return slash.length > 1 ? slash.replace(/\/+$/, "") : slash
+}
+
+const nativeDirPathsOverlap = (aRaw: string, bRaw: string): boolean => {
+  const a = normalizeNativePath(aRaw)
+  const b = normalizeNativePath(bRaw)
+  if (!a || !b) return false
+  if (a === b) return true
+  const prefixA = a === "/" ? "/" : `${a}/`
+  const prefixB = b === "/" ? "/" : `${b}/`
+  return b.startsWith(prefixA) || a.startsWith(prefixB)
+}
+
 const toArray = <T,>(value: T[] | null | undefined): T[] => (Array.isArray(value) ? value : [])
 const normalizeOverview = (data: NativeDirectoryOverview | null | undefined): NativeDirectoryOverview => ({
   enabled: Boolean(data?.enabled),
@@ -271,6 +294,7 @@ export function NativeDirectorySettings() {
   const [conflicts, setConflicts] = useState<NativeDirectoryConflict[]>([])
   const [loadingConflicts, setLoadingConflicts] = useState(false)
   const [conflictAction, setConflictAction] = useState<{ conflict: NativeDirectoryConflict; action: NativeDirectoryConflictAction } | null>(null)
+  const [legacyGuard, setLegacyGuard] = useState<LegacyCliGuardPrompt | null>(null)
   const [migrationOpen, setMigrationOpen] = useState(false)
   const [setupGuideOpen, setSetupGuideOpen] = useState(false)
   const [yamlPasteOpen, setYamlPasteOpen] = useState(false)
@@ -383,7 +407,54 @@ export function NativeDirectorySettings() {
     } finally { setBusy((current) => ({ ...current, [`conflict-${conflictAction.conflict.id}`]: false })) }
   }
 
-  const actionButton = (mapping: NativeDirectoryMapping, action: NativeDirectoryAction, label: string, icon: React.ReactNode, disabled = false) => <Button key={action} variant="outline" size="sm" disabled={Boolean(busy[`${mapping.id}-${action}`]) || disabled} onClick={() => runAction(mapping.id, action)}>
+  const handleActionClick = async (mapping: NativeDirectoryMapping, action: NativeDirectoryAction) => {
+    const guardAction: "enable" | "resume" | "rescan" | null =
+      action === "enable" || action === "resume" || (action === "rescan" && !mapping.lastSyncAt)
+        ? action
+        : null
+    if (!guardAction) {
+      await runAction(mapping.id, action)
+      return
+    }
+
+    let check = migrationCheck
+    setBusy((current) => ({ ...current, [`${mapping.id}-${action}`]: true }))
+    try {
+      const fresh = await getMigrationCheck()
+      check = {
+        onlineLegacyClients: toArray(fresh?.onlineLegacyClients),
+        candidates: toArray(fresh?.candidates),
+        scanTruncated: Boolean(fresh?.scanTruncated),
+      }
+      setMigrationCheck(check)
+    } catch {
+      // Fall back to latest known state if the live check temporarily fails.
+    } finally {
+      setBusy((current) => ({ ...current, [`${mapping.id}-${action}`]: false }))
+    }
+
+    const sameUserClients = toArray(check?.onlineLegacyClients).filter(
+      (client) => String(client.uid).trim() === String(mapping.uid),
+    )
+    if (sameUserClients.length === 0) {
+      await runAction(mapping.id, action)
+      return
+    }
+
+    const overlappingPaths = toArray(check?.candidates)
+      .filter((candidate) => candidate.hasStateFile && nativeDirPathsOverlap(candidate.path, mapping.path))
+      .map((candidate) => candidate.path)
+
+    setLegacyGuard({
+      mapping,
+      action: guardAction,
+      severity: overlappingPaths.length > 0 ? "high" : "moderate",
+      clients: sameUserClients,
+      overlappingPaths,
+    })
+  }
+
+  const actionButton = (mapping: NativeDirectoryMapping, action: NativeDirectoryAction, label: string, icon: React.ReactNode, disabled = false) => <Button key={action} variant="outline" size="sm" disabled={Boolean(busy[`${mapping.id}-${action}`]) || disabled} onClick={() => void handleActionClick(mapping, action)}>
     {busy[`${mapping.id}-${action}`] ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : icon}{label}
   </Button>
   const userName = (uid: number) => t("ui.nativeDirectory.userId", { uid })
@@ -722,5 +793,72 @@ export function NativeDirectorySettings() {
       {loadingConflicts ? <div className="flex justify-center py-8"><Loader2 className="h-5 w-5 animate-spin" /></div> : conflicts.length === 0 ? <p className="py-8 text-center text-sm text-muted-foreground">{t("ui.nativeDirectory.conflicts.empty")}</p> : <div className="space-y-3">{conflicts.map((conflict) => <div key={conflict.id} className="space-y-2 rounded-lg border p-3"><div className="flex flex-wrap items-center gap-2"><span className="break-all text-sm font-medium">{conflict.path}</span><Badge variant="outline">{conflict.kind}</Badge><Badge variant="secondary">{t(`ui.nativeDirectory.conflicts.state.${conflict.state}`)}</Badge></div><p className="text-xs text-muted-foreground">{conflict.reason}</p><div className="grid gap-1 font-mono text-xs text-muted-foreground sm:grid-cols-2"><span title={conflict.localHash}>{t("ui.nativeDirectory.conflicts.localHash")}: {hash(conflict.localHash)}</span><span title={conflict.serverHash}>{t("ui.nativeDirectory.conflicts.serverHash")}: {hash(conflict.serverHash)}</span></div><p className="text-xs text-muted-foreground">{formatTime(conflict.createdAt)}</p>{conflict.state === "pending" && <div className="flex flex-wrap gap-2">{(["keep_server", "keep_local", "keep_both", "skip"] as const).map((action) => <Button key={action} size="sm" variant={action === "skip" ? "ghost" : "outline"} disabled={Boolean(busy[`conflict-${conflict.id}`]) || (conflictMapping?.mode === "readonly" && action === "keep_local")} onClick={() => setConflictAction({ conflict, action })}>{busy[`conflict-${conflict.id}`] ? <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" /> : action === "skip" ? null : <ShieldAlert className="mr-1 h-3.5 w-3.5" />}{t(`ui.nativeDirectory.conflicts.action.${action}`)}</Button>)}</div>}</div>)}</div>}
     </DialogContent></Dialog>
     <AlertDialog open={conflictAction !== null} onOpenChange={(open) => { if (!open) setConflictAction(null) }}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>{conflictAction && t(`ui.nativeDirectory.conflicts.action.${conflictAction.action}`)}</AlertDialogTitle><AlertDialogDescription>{conflictAction && t(`ui.nativeDirectory.conflicts.confirm.${conflictAction.action}`, { path: conflictAction.conflict.path })}</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel>{t("ui.common.cancel")}</AlertDialogCancel><AlertDialogAction className={cn(conflictAction?.action !== "skip" && "bg-destructive hover:bg-destructive/90")} onClick={() => void resolveConflict()}>{t("ui.common.confirm")}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
+    <AlertDialog open={legacyGuard !== null} onOpenChange={(open) => { if (!open) setLegacyGuard(null) }}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle className={cn("flex items-center gap-2", legacyGuard?.severity === "high" ? "text-destructive" : "text-amber-700 dark:text-amber-300")}>
+            <AlertTriangle className="h-5 w-5 shrink-0" />
+            <span>
+              {legacyGuard && t(legacyGuard.severity === "high" ? "ui.nativeDirectory.legacyGuard.highTitle" : "ui.nativeDirectory.legacyGuard.moderateTitle")}
+            </span>
+          </AlertDialogTitle>
+          <AlertDialogDescription>
+            {legacyGuard && t(
+              legacyGuard.severity === "high" ? "ui.nativeDirectory.legacyGuard.highDesc" : "ui.nativeDirectory.legacyGuard.moderateDesc",
+              { path: legacyGuard.mapping.path, count: legacyGuard.clients.length },
+            )}
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        {legacyGuard && (
+          <div className="space-y-3 text-xs">
+            {legacyGuard.severity === "high" && legacyGuard.overlappingPaths.length > 0 && (
+              <div className="space-y-1.5 rounded-lg border border-destructive/40 bg-destructive/10 p-3 text-destructive">
+                <div className="font-medium">{t("ui.nativeDirectory.legacyGuard.overlappingPathsLabel")}</div>
+                <ul className="space-y-1 font-mono">
+                  {legacyGuard.overlappingPaths.map((overlapPath) => (
+                    <li key={overlapPath} className="break-all">{overlapPath}</li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            <div className="space-y-1.5 rounded-lg border bg-muted/40 p-3 text-foreground">
+              <div className="font-medium">{t("ui.nativeDirectory.legacyGuard.onlineClientsLabel")}</div>
+              <ul className="space-y-1 font-mono text-muted-foreground">
+                {legacyGuard.clients.map((client, idx) => (
+                  <li key={`${client.uid}-${client.tokenId}-${idx}`} className="break-all">
+                    {client.clientName || client.clientType} ({client.clientType} {client.clientVersion || "-"}) · {client.remoteAddr || "-"} · token #{client.tokenId}
+                  </li>
+                ))}
+              </ul>
+            </div>
+            {legacyGuard.severity === "moderate" && legacyGuard.mapping.mode === "bidirectional" && (
+              <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-2.5 text-amber-800 dark:text-amber-200">
+                {t("ui.nativeDirectory.legacyGuard.moderateBidirectionalNote")}
+              </p>
+            )}
+          </div>
+        )}
+        <AlertDialogFooter>
+          <AlertDialogCancel>
+            {legacyGuard?.severity === "high" ? t("ui.nativeDirectory.legacyGuard.highCancel") : t("ui.common.cancel")}
+          </AlertDialogCancel>
+          <AlertDialogAction
+            className={cn(legacyGuard?.severity === "high" && "bg-destructive hover:bg-destructive/90")}
+            onClick={() => {
+              if (!legacyGuard) return
+              const target = legacyGuard
+              setLegacyGuard(null)
+              void runAction(target.mapping.id, target.action)
+            }}
+          >
+            {legacyGuard?.severity === "high"
+              ? t("ui.nativeDirectory.legacyGuard.highConfirm")
+              : legacyGuard?.action === "enable"
+                ? t("ui.nativeDirectory.legacyGuard.moderateConfirmEnable")
+                : t("ui.nativeDirectory.legacyGuard.moderateConfirmSync")}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   </div>
 }

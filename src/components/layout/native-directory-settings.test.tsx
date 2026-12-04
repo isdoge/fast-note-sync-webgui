@@ -64,10 +64,10 @@ describe("NativeDirectorySettings", () => {
 
   it("requires adoption confirmation and explains that scans and time do not overwrite files", async () => {
     setup()
-    fireEvent.click(await screen.findByRole("button", { name: "接管现有目录" }))
-    expect(screen.getByText("将现有目录纳入此映射。扫描不会修改文件；内容不一致的项目会列为冲突，不会根据修改时间自动覆盖任何一侧。")).toBeInTheDocument()
+    fireEvent.click(await screen.findByRole("button", { name: "初始化目录" }))
+    expect(screen.getByText("建立目录与笔记库的初始对照基线，并写入内部安全标记（空目录与已有目录首次同步前都需要这一步）。这一步不会修改笔记文件；如果目录中已有内容不一致的文件，会先列入冲突列表，绝不会按修改时间盲目覆盖。")).toBeInTheDocument()
     expect(mocks.runAction).not.toHaveBeenCalled()
-    fireEvent.click(screen.getByRole("button", { name: "确认接管" }))
+    fireEvent.click(screen.getByRole("button", { name: "确认初始化" }))
     await waitFor(() => expect(mocks.runAction).toHaveBeenCalledWith(7, "adopt"))
   })
 
@@ -135,7 +135,7 @@ describe("NativeDirectorySettings", () => {
     })
     setup()
     expect(await screen.findByText("主库 (#3)")).toBeInTheDocument()
-    expect(screen.getByText("待接管")).toBeInTheDocument()
+    expect(screen.getByText("待初始化")).toBeInTheDocument()
     expect(screen.getByRole("button", { name: "启用" })).toBeDisabled()
     expect(screen.getByRole("button", { name: "重新扫描" })).toBeDisabled()
   })
@@ -147,7 +147,7 @@ describe("NativeDirectorySettings", () => {
     setup()
 
     fireEvent.click(await screen.findByRole("button", { name: "编辑" }))
-    expect(await screen.findByText(/已接管基线的映射不能修改用户/)).toBeInTheDocument()
+    expect(await screen.findByText(/已初始化的映射不能修改用户/)).toBeInTheDocument()
     expect(screen.getByLabelText("保存子目录（可选）")).toBeDisabled()
 
     fireEvent.click(screen.getByRole("button", { name: "新增" }))
@@ -538,5 +538,148 @@ describe("NativeDirectorySettings", () => {
     expect(listItems.map((node) => node.textContent)).toEqual(["/data/notes", "/data/archive"])
     expect(document.body.textContent).not.toContain("/data/notes · /data/archive")
     expect(screen.getByText("网页端只能将笔记同步到上面列出的文件夹或其子文件夹内，不会动到服务器其它位置。")).toBeInTheDocument()
+  })
+
+  it("re-checks legacy CLI on enable and proceeds immediately when cleared or other UID only", async () => {
+    const legacyClient = { uid: "2", clientName: "nas-cli", clientType: "fns-cli", clientVersion: "1.4.2", remoteAddr: "127.0.0.1:45122", tokenId: 9, startTime: "2026-12-01T10:00:00Z" }
+    mocks.getOverview.mockResolvedValue({ ...overview, mappings: [{ ...mapping, enabled: false, status: "disabled" }] })
+    mocks.getMigrationCheck
+      .mockResolvedValueOnce({ onlineLegacyClients: [legacyClient], candidates: [], scanTruncated: false })
+      .mockResolvedValueOnce({ onlineLegacyClients: [], candidates: [], scanTruncated: false })
+
+    const view = setup()
+    expect(await screen.findByText(/检测到 1 个旧版 FastNodeSync-CLI 正在连接/)).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "启用" }))
+    await waitFor(() => expect(mocks.runAction).toHaveBeenCalledWith(7, "enable"))
+    await waitFor(() => expect(screen.queryByText(/检测到 1 个旧版 FastNodeSync-CLI 正在连接/)).toBeNull())
+    expect(screen.queryByText("该账号仍有旧版 FastNodeSync-CLI 正在连接")).toBeNull()
+    view.unmount()
+
+    vi.clearAllMocks()
+    mocks.getOverview.mockResolvedValue({ ...overview, mappings: [{ ...mapping, enabled: false, status: "disabled", uid: 2 }] })
+    mocks.runAction.mockResolvedValue({ action: "enable", mapping })
+    mocks.getMigrationCheck.mockResolvedValue({
+      onlineLegacyClients: [{ ...legacyClient, uid: "99" }],
+      candidates: [],
+      scanTruncated: false,
+    })
+
+    setup()
+    fireEvent.click(await screen.findByRole("button", { name: "启用" }))
+    await waitFor(() => expect(mocks.runAction).toHaveBeenCalledWith(7, "enable"))
+    expect(screen.queryByText("该账号仍有旧版 FastNodeSync-CLI 正在连接")).toBeNull()
+  })
+
+  it("shows moderate confirmation on same-UID online legacy CLI without overlap, including bidirectional note", async () => {
+    mocks.getOverview.mockResolvedValue({
+      ...overview,
+      mappings: [{ ...mapping, enabled: false, status: "disabled", mode: "bidirectional", path: "/srv/notes/notes/blog" }],
+    })
+    mocks.getMigrationCheck.mockResolvedValue({
+      onlineLegacyClients: [
+        { uid: "2", clientName: "nas-cli", clientType: "fns-cli", clientVersion: "1.4.2", remoteAddr: "127.0.0.1:45122", tokenId: 9, startTime: "2026-12-01T10:00:00Z" },
+      ],
+      candidates: [
+        // Non-overlapping sibling prefix (/blog2 vs /blog) must stay moderate rather than high-risk.
+        { root: "/srv/notes", relativePath: "notes/blog2", path: "/srv/notes/notes/blog2", hasStateFile: true, alreadyAdopted: false },
+      ],
+      scanTruncated: false,
+    })
+
+    setup()
+    fireEvent.click(await screen.findByRole("button", { name: "启用" }))
+    expect(await screen.findByText("该账号仍有旧版 FastNodeSync-CLI 正在连接")).toBeInTheDocument()
+    expect(screen.getAllByText(/nas-cli \(fns-cli 1\.4\.2\)/).length).toBeGreaterThanOrEqual(2)
+    expect(screen.getByText(/当前映射为双向同步，也请确认下游应用只挂载了新目录/)).toBeInTheDocument()
+    expect(mocks.runAction).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole("button", { name: "确认不是同一目录，继续启用" }))
+    await waitFor(() => expect(mocks.runAction).toHaveBeenCalledWith(7, "enable"))
+  })
+
+  it("shows high-risk warning when same-UID online legacy CLI overlaps a .fns_state.json candidate", async () => {
+    mocks.getOverview.mockResolvedValue({
+      ...overview,
+      mappings: [{ ...mapping, enabled: false, status: "disabled", path: "/srv/notes/notes/blog" }],
+    })
+    mocks.getMigrationCheck.mockResolvedValue({
+      onlineLegacyClients: [
+        { uid: "2", clientName: "nas-cli", clientType: "fns-cli", clientVersion: "1.4.2", remoteAddr: "127.0.0.1:45122", tokenId: 9, startTime: "2026-12-01T10:00:00Z" },
+      ],
+      candidates: [
+        { root: "/srv/notes", relativePath: "notes/blog", path: "/srv/notes/notes/blog", hasStateFile: true, alreadyAdopted: false },
+      ],
+      scanTruncated: false,
+    })
+
+    setup()
+    fireEvent.click(await screen.findByRole("button", { name: "启用" }))
+    expect(await screen.findByText("检测到旧版 CLI 可能正在同步同一目录")).toBeInTheDocument()
+    expect(screen.getByText("检测到 .fns_state.json 的相关路径")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "先去停用旧 CLI" })).toBeInTheDocument()
+    expect(mocks.runAction).not.toHaveBeenCalled()
+
+    fireEvent.click(screen.getByRole("button", { name: "我已确认不会写同一目录，强制继续" }))
+    await waitFor(() => expect(mocks.runAction).toHaveBeenCalledWith(7, "enable"))
+  })
+
+  it("guards resume and first rescan, while skipping guard after first sync", async () => {
+    mocks.getMigrationCheck.mockResolvedValue({
+      onlineLegacyClients: [
+        { uid: "2", clientName: "nas-cli", clientType: "fns-cli", clientVersion: "1.4.2", remoteAddr: "127.0.0.1:45122", tokenId: 9, startTime: "2026-12-01T10:00:00Z" },
+      ],
+      candidates: [],
+      scanTruncated: false,
+    })
+
+    mocks.getOverview.mockResolvedValue({
+      ...overview,
+      mappings: [{ ...mapping, enabled: true, status: "paused", lastSyncAt: 0 }],
+    })
+    const pauseView = setup()
+    fireEvent.click(await screen.findByRole("button", { name: "恢复" }))
+    expect(await screen.findByText("该账号仍有旧版 FastNodeSync-CLI 正在连接")).toBeInTheDocument()
+    expect(mocks.runAction).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole("button", { name: "确认不是同一目录，继续同步" }))
+    await waitFor(() => expect(mocks.runAction).toHaveBeenCalledWith(7, "resume"))
+    pauseView.unmount()
+
+    vi.clearAllMocks()
+    mocks.runAction.mockResolvedValue({ action: "rescan", mapping })
+    mocks.getMigrationCheck.mockResolvedValue({
+      onlineLegacyClients: [
+        { uid: "2", clientName: "nas-cli", clientType: "fns-cli", clientVersion: "1.4.2", remoteAddr: "127.0.0.1:45122", tokenId: 9, startTime: "2026-12-01T10:00:00Z" },
+      ],
+      candidates: [],
+      scanTruncated: false,
+    })
+    mocks.getOverview.mockResolvedValue({
+      ...overview,
+      mappings: [{ ...mapping, enabled: true, status: "idle", lastSyncAt: 0 }],
+    })
+    const firstRescanView = setup()
+    fireEvent.click(await screen.findByRole("button", { name: "重新扫描" }))
+    expect(await screen.findByText("该账号仍有旧版 FastNodeSync-CLI 正在连接")).toBeInTheDocument()
+    fireEvent.click(screen.getByRole("button", { name: "确认不是同一目录，继续同步" }))
+    await waitFor(() => expect(mocks.runAction).toHaveBeenCalledWith(7, "rescan"))
+    firstRescanView.unmount()
+
+    vi.clearAllMocks()
+    mocks.runAction.mockResolvedValue({ action: "rescan", mapping })
+    mocks.getMigrationCheck.mockResolvedValue({
+      onlineLegacyClients: [
+        { uid: "2", clientName: "nas-cli", clientType: "fns-cli", clientVersion: "1.4.2", remoteAddr: "127.0.0.1:45122", tokenId: 9, startTime: "2026-12-01T10:00:00Z" },
+      ],
+      candidates: [],
+      scanTruncated: false,
+    })
+    mocks.getOverview.mockResolvedValue({
+      ...overview,
+      mappings: [{ ...mapping, enabled: true, status: "running", lastSyncAt: 1767225600000 }],
+    })
+    setup()
+    fireEvent.click(await screen.findByRole("button", { name: "重新扫描" }))
+    await waitFor(() => expect(mocks.runAction).toHaveBeenCalledWith(7, "rescan"))
+    expect(screen.queryByText("该账号仍有旧版 FastNodeSync-CLI 正在连接")).toBeNull()
   })
 })

@@ -107,7 +107,7 @@ export function buildMigrationAgentPrompt(params: MigrationAgentPromptParams): s
     "## 安全边界",
     "- 严禁打印、写入文档或泄露任何真实 token / 密码 / 私钥；仅在执行 CLI 时由我提供或在运行时使用环境变量 `FNS_TOKEN=\"<YOUR_ADMIN_API_TOKEN>\"`（必须是「令牌管理」创建的管理员手动 API 令牌，不能用 WebGUI 登录 JWT）。",
     "- 迁移切换期间禁止旧版 FastNodeSync-CLI 与服务端内置目录同步同时写入同一目录。",
-    "- 执行「接管现有目录（adopt）/ 启用（enable）」以及最终「拆除旧 CLI / 吊销旧令牌」前，必须先汇报结果并等我明确确认。",
+    "- 执行「初始化目录（adopt）/ 启用（enable）」以及最终「拆除旧 CLI / 吊销旧令牌」前，必须先汇报结果并等我明确确认。",
     "",
     "## 五阶段迁移与拆除流程",
     "1. **只读核查现状**：确认 Fast Note Sync 部署方式（Docker/Compose 或宿主机直跑），检查容器挂载配置（如 `docker-compose.yml`）与服务端 `config.yaml` 的 `native-directory` 配置；定位旧版 FastNodeSync-CLI 的运行方式（systemd 用户/系统服务、Docker 或定时任务）及 `config.yaml` 中的 `watch_path`、`exclude_patterns`、`sync_*`（不输出 `token`），向我汇报现状。",
