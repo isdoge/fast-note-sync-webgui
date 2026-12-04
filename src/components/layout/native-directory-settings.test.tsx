@@ -682,4 +682,45 @@ describe("NativeDirectorySettings", () => {
     await waitFor(() => expect(mocks.runAction).toHaveBeenCalledWith(7, "rescan"))
     expect(screen.queryByText("该账号仍有旧版 FastNodeSync-CLI 正在连接")).toBeNull()
   })
+
+  it("shows synced file count and per-kind breakdown, handles settings toggle, and falls back to zero", async () => {
+    mocks.getOverview.mockResolvedValue({
+      ...overview,
+      mappings: [{
+        ...mapping,
+        syncedFileCount: 2412,
+        syncedNoteCount: 1603,
+        syncedAttachmentCount: 809,
+        syncedFolderCount: 286,
+        syncedSettingCount: 0,
+      }],
+    })
+    const populatedView = setup()
+    expect(await screen.findByText("已同步文件")).toBeInTheDocument()
+    expect(screen.getByText("2412")).toBeInTheDocument()
+    expect(screen.getByText("笔记 1603 · 附件 809 · 文件夹 286")).toBeInTheDocument()
+    populatedView.unmount()
+
+    mocks.getOverview.mockResolvedValue({
+      ...overview,
+      mappings: [{
+        ...mapping,
+        includeSettings: true,
+        syncedFileCount: 2420,
+        syncedNoteCount: 1603,
+        syncedAttachmentCount: 809,
+        syncedFolderCount: 286,
+        syncedSettingCount: 8,
+      }],
+    })
+    const settingsView = setup()
+    expect(await screen.findByText("2420")).toBeInTheDocument()
+    expect(screen.getByText("笔记 1603 · 附件 809 · 文件夹 286 · 库配置 8")).toBeInTheDocument()
+    settingsView.unmount()
+
+    mocks.getOverview.mockResolvedValue(overview)
+    setup()
+    expect(await screen.findByText("已同步文件")).toBeInTheDocument()
+    expect(screen.getByText("笔记 0 · 附件 0 · 文件夹 0")).toBeInTheDocument()
+  })
 })

@@ -21,6 +21,7 @@ export default {
     "ui.nativeDirectory.emptyNoRoots": "完成上方資料夾設定並重啟服務後，即可點擊右上角「新增」綁定筆記庫。",
     "ui.nativeDirectory.userId": "使用者 #{{uid}}",
     "ui.nativeDirectory.vaultId": "筆記庫 #{{id}}",
+    "ui.nativeDirectory.syncedFiles": "已同步檔案",
     "ui.nativeDirectory.pending": "待處理",
     "ui.nativeDirectory.failed": "失敗",
     "ui.nativeDirectory.lastScan": "上次掃描",

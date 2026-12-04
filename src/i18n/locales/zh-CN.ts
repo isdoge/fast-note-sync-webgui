@@ -21,6 +21,7 @@ export default {
     "ui.nativeDirectory.emptyNoRoots": "完成上方文件夹配置并重启服务后，即可点击右上角「新增」绑定笔记库。",
     "ui.nativeDirectory.userId": "用户 #{{uid}}",
     "ui.nativeDirectory.vaultId": "库 #{{id}}",
+    "ui.nativeDirectory.syncedFiles": "已同步文件",
     "ui.nativeDirectory.pending": "待处理",
     "ui.nativeDirectory.failed": "失败",
     "ui.nativeDirectory.lastScan": "上次扫描",

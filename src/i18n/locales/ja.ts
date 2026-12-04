@@ -21,6 +21,7 @@ export default {
     "ui.nativeDirectory.emptyNoRoots": "上記のフォルダ設定とサーバー再起動が完了したら、右上の「追加」から保管庫を紐付けできます。",
     "ui.nativeDirectory.userId": "ユーザー #{{uid}}",
     "ui.nativeDirectory.vaultId": "ライブラリ #{{id}}",
+    "ui.nativeDirectory.syncedFiles": "同期済みファイル",
     "ui.nativeDirectory.pending": "保留中",
     "ui.nativeDirectory.failed": "失敗",
     "ui.nativeDirectory.lastScan": "最終スキャン",

@@ -21,6 +21,7 @@ export default {
     "ui.nativeDirectory.emptyNoRoots": "위 폴더 설정과 서버 재시작을 마치면 오른쪽 위의 \"추가\"를 눌러 보관함을 연결할 수 있습니다.",
     "ui.nativeDirectory.userId": "사용자 #{{uid}}",
     "ui.nativeDirectory.vaultId": "보관함 #{{id}}",
+    "ui.nativeDirectory.syncedFiles": "동기화된 파일",
     "ui.nativeDirectory.pending": "대기 중",
     "ui.nativeDirectory.failed": "실패",
     "ui.nativeDirectory.lastScan": "마지막 검사",

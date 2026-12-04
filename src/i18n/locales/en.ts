@@ -21,6 +21,7 @@ export default {
     "ui.nativeDirectory.emptyNoRoots": "Once the folder above is configured and the server restarts, click \"Add\" above to link a vault.",
     "ui.nativeDirectory.userId": "User #{{uid}}",
     "ui.nativeDirectory.vaultId": "Vault #{{id}}",
+    "ui.nativeDirectory.syncedFiles": "Synced files",
     "ui.nativeDirectory.pending": "Pending",
     "ui.nativeDirectory.failed": "Failed",
     "ui.nativeDirectory.lastScan": "Last scan",
