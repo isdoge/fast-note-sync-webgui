@@ -722,5 +722,7 @@ describe("NativeDirectorySettings", () => {
     setup()
     expect(await screen.findByText("已同步文件")).toBeInTheDocument()
     expect(screen.getByText("笔记 0 · 附件 0 · 文件夹 0")).toBeInTheDocument()
+    expect(screen.getByText(zhCN["ui.extensions.boundary.nativeDirDesc"])).toBeInTheDocument()
+    expect(screen.getByText(zhCN["ui.extensions.boundary.cliDesc"])).toBeInTheDocument()
   })
 })

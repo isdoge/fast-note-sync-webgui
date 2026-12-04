@@ -617,7 +617,7 @@ export function NativeDirectorySettings() {
 
   return <div className="space-y-5">
     <div className="flex items-start justify-between gap-3">
-      <div className="space-y-1"><h2 className="flex items-center gap-2 text-lg font-bold"><FolderSync className="h-5 w-5" />{t("ui.nativeDirectory.title")}</h2><p className="text-sm text-muted-foreground">{t("ui.nativeDirectory.description")}</p></div>
+      <div className="space-y-1"><h2 className="flex items-center gap-2 text-lg font-bold"><FolderSync className="h-5 w-5" />{t("ui.nativeDirectory.title")}</h2><p className="text-sm text-muted-foreground">{t("ui.nativeDirectory.description")}</p><p className="text-xs text-muted-foreground">{t("ui.extensions.boundary.nativeDirDesc")}</p></div>
       <Button variant="ghost" size="icon" onClick={() => loadOverview()} disabled={loading} aria-label={t("ui.common.refresh")}><RefreshCw className="h-4 w-4" /></Button>
     </div>
     {error && <div role="alert" className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"><AlertCircle className="mt-0.5 h-4 w-4 shrink-0" /><span className="whitespace-pre-wrap">{error}</span><Button variant="link" className="ml-auto h-auto p-0" onClick={() => loadOverview(true)}>{t("ui.common.retry")}</Button></div>}
@@ -774,7 +774,10 @@ export function NativeDirectorySettings() {
     })}</div>}
     <div className="rounded-xl border bg-background/60">
       <button type="button" aria-expanded={cliGuideOpen} onClick={() => setCliGuideOpen((prev) => !prev)} className="flex w-full items-center justify-between gap-2 p-3 text-left text-sm font-medium hover:bg-muted/40">
-        <span className="flex items-center gap-2"><Terminal className="h-4 w-4 text-primary" />{t("ui.nativeDirectory.cliGuide.title")}</span>
+        <span className="block space-y-1">
+          <span className="flex items-center gap-2"><Terminal className="h-4 w-4 text-primary" />{t("ui.nativeDirectory.cliGuide.title")}</span>
+          <span className="block text-xs font-normal text-muted-foreground">{t("ui.extensions.boundary.cliDesc")}</span>
+        </span>
         {cliGuideOpen ? <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" /> : <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" />}
       </button>
       {cliGuideOpen && <div className="space-y-3 border-t px-4 py-3 text-xs text-muted-foreground">

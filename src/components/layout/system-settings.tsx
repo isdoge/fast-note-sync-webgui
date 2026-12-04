@@ -23,7 +23,6 @@ import { SupportList } from "./support-list";
 import { Overview } from "./overview";
 import { UserManagment } from "./user-managment";
 import { SourceProbePanel } from "./source-probe-panel";
-import { ExtensionsGuide } from "./extensions-guide";
 import { McpSettings } from "./mcp-settings";
 import { NativeDirectorySettings } from "./native-directory-settings";
 
@@ -728,14 +727,6 @@ export function SystemSettings({ onBack, isDashboard = false, isAdmin = false }:
                                         <Share2 className="h-4 w-4 mr-2" />
                                         {t("ui.settings.systemConfig")}
                                     </TabsTrigger>
-                                    <TabsTrigger value="database" className="flex-none px-6 h-12 rounded-none border-y-transparent border-x-transparent border-r border-r-border/30 bg-transparent data-[state=active]:bg-card transition-all font-medium text-muted-foreground data-[state=active]:text-primary">
-                                        <Database className="h-4 w-4 mr-2" />
-                                        {t("ui.settings.userDatabaseConfig")}
-                                    </TabsTrigger>
-                                    <TabsTrigger value="tunnel" className="flex-none px-6 h-12 rounded-none border-y-transparent border-x-transparent border-r border-r-border/30 bg-transparent data-[state=active]:bg-card transition-all font-medium text-muted-foreground data-[state=active]:text-primary">
-                                        <Router className="h-4 w-4 mr-2" />
-                                        {t("ui.settings.tunnelGatewayConfig")}
-                                    </TabsTrigger>
                                     <TabsTrigger value="extensions" className="flex-none px-6 h-12 rounded-none border-y-transparent border-x-transparent border-r border-r-border/30 bg-transparent data-[state=active]:bg-card transition-all font-medium text-muted-foreground data-[state=active]:text-primary">
                                         <Puzzle className="h-4 w-4 mr-2" />
                                         {t("ui.settings.extensionsConfig")}
@@ -1000,217 +991,216 @@ export function SystemSettings({ onBack, isDashboard = false, isAdmin = false }:
                                     </div>
                                 </TabsContent>
 
-                                <TabsContent value="database" className="p-6 space-y-5 mt-0 outline-none">
-                                    {userDbConfig && (
-                                        <div className="space-y-5">
-                                            <div className="flex flex-col gap-1">
-                                                <h2 className="text-lg font-bold text-card-foreground flex items-center gap-2">
-                                                    <Database className="h-5 w-5" />
-                                                    {t("ui.settings.userDatabaseConfig")}
-                                                </h2>
-                                                <div className="text-sm text-muted-foreground leading-relaxed" dangerouslySetInnerHTML={{ __html: t("ui.settings.userDatabaseDesc") }} />
-                                            </div>
+                                <TabsContent value="extensions" className="p-6 space-y-8 mt-0 outline-none">
+                                    <div className="space-y-5">
+                                        <div className="flex flex-col gap-1">
+                                            <h2 className="text-lg font-bold text-card-foreground flex items-center gap-2">
+                                                <Router className="h-5 w-5" />
+                                                {t("ui.settings.tunnelGatewayConfig")}
+                                            </h2>
+                                            <p className="text-sm text-muted-foreground whitespace-pre-line" dangerouslySetInnerHTML={{ __html: t("ui.settings.tunnelGatewayDesc") }} />
+                                        </div>
+
+                                        {cloudflareConfig && (
                                             <div className="space-y-4">
-                                                <div className="space-y-3">
-                                                    <div className="flex items-center gap-3">
-                                                        <HardDrive className="h-5 w-5 text-muted-foreground" />
-                                                        <span className="text-sm font-medium">{t("ui.settings.databaseType")}</span>
-                                                    </div>
-                                                    <Select
-                                                        value={userDbConfig.type || "sqlite"}
-                                                        onValueChange={(value) => updateUserDbConfig({ type: value === "sqlite" ? "" : value })}
-                                                    >
-                                                        <SelectTrigger className="rounded-xl">
-                                                            <SelectValue placeholder={t("ui.settings.databaseType")} />
-                                                        </SelectTrigger>
-                                                        <SelectContent className="rounded-xl">
-                                                            <SelectItem value="sqlite">{t("ui.settings.databaseType.sqlite")}</SelectItem>
-                                                            <SelectItem value="postgres">{t("ui.settings.databaseType.postgres")}</SelectItem>
-                                                        </SelectContent>
-                                                    </Select>
+                                                <div className="space-y-1">
+                                                    <h3 className="text-md font-semibold text-primary">Cloudflare Tunnel</h3>
+                                                    <p className="text-xs text-muted-foreground whitespace-pre-line" dangerouslySetInnerHTML={{ __html: t("ui.settings.cloudflareDesc") }} />
                                                 </div>
-                                                {userDbConfig.type === 'postgres' && (
-                                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 animate-in fade-in slide-in-from-top-2 duration-300 border-t border-border pt-4">
-                                                        <div className="space-y-2">
-                                                            <Label className="text-xs text-muted-foreground ml-1">{t("ui.settings.databaseHost")}</Label>
-                                                            <Input value={userDbConfig.host} onChange={(e) => updateUserDbConfig({ host: e.target.value })} placeholder="127.0.0.1" className="rounded-xl" />
+                                                <div className="space-y-3 pl-2">
+                                                    <div className="flex items-center gap-3">
+                                                        <div className="flex items-center space-x-2">
+                                                            <Checkbox id="cfEnabled" checked={cloudflareConfig.enabled} onCheckedChange={(checked) => updateCloudflareConfig({ enabled: !!checked })} />
+                                                            <Label htmlFor="cfEnabled" className="text-sm cursor-pointer">{t("ui.common.isEnabled")}</Label>
                                                         </div>
-                                                        <div className="space-y-2">
-                                                            <Label className="text-xs text-muted-foreground ml-1">{t("ui.settings.databasePort")}</Label>
-                                                            <Input type="number" value={userDbConfig.port} onChange={(e) => updateUserDbConfig({ port: parseInt(e.target.value) || 5432 })} placeholder="5432" className="rounded-xl" />
+                                                    </div>
+                                                    <div className="space-y-1">
+                                                        <Label className="text-sm font-medium">Token</Label>
+                                                        <Input value={cloudflareConfig.token} onChange={(e) => updateCloudflareConfig({ token: e.target.value })} placeholder="e.g. eyJh..." className="rounded-xl" />
+                                                    </div>
+                                                    <div className="flex flex-col gap-1 pt-1">
+                                                        <div className="flex items-center space-x-2">
+                                                            <Checkbox id="cfLogEnabled" checked={cloudflareConfig.logEnabled} onCheckedChange={(checked) => updateCloudflareConfig({ logEnabled: !!checked })} />
+                                                            <Label htmlFor="cfLogEnabled" className="text-sm cursor-pointer">{t("ui.settings.enableLog")}</Label>
                                                         </div>
-                                                        <div className="space-y-2">
-                                                            <Label className="text-xs text-muted-foreground ml-1">{t("ui.settings.databaseUser")}</Label>
-                                                            <Input value={userDbConfig.userName} onChange={(e) => updateUserDbConfig({ userName: e.target.value })} placeholder="root" className="rounded-xl" />
+                                                        <p className="text-xs text-muted-foreground pl-6">{t("ui.settings.cloudflareLogDesc")}</p>
+                                                    </div>
+                                                    <div className="flex items-center gap-3 pt-2">
+                                                        <Button onClick={handleSaveCloudflare} disabled={savingCloudflare} className="rounded-xl">
+                                                            {savingCloudflare ? (
+                                                                <><Loader2 className="h-4 w-4 mr-2 animate-spin" />{t("ui.auth.submitting")}</>
+                                                            ) : (
+                                                                <><Save className="h-4 w-4 mr-2" />{t("ui.settings.saveCloudflare")}</>
+                                                            )}
+                                                        </Button>
+                                                        <Button onClick={handleTestCloudflared} disabled={isTestingCloudflared} className="rounded-xl" variant="outline">
+                                                            {isTestingCloudflared ? (
+                                                                <><Loader2 className="h-4 w-4 mr-2 animate-spin" />{t("ui.common.downloading")}</>
+                                                            ) : (
+                                                                <><Download className="h-4 w-4 mr-2" />{t("ui.settings.downloadCloudflared")}</>
+                                                            )}
+                                                        </Button>
+                                                        <AlertDialog open={showDownloadError} onOpenChange={setShowDownloadError}>
+                                                            <AlertDialogContent className="rounded-2xl max-w-2xl w-[90vw]">
+                                                                <AlertDialogHeader>
+                                                                    <AlertDialogTitle className="text-destructive flex items-center gap-2">
+                                                                        <Shield className="h-5 w-5" />
+                                                                        {t("ui.settings.downloadFailed")}
+                                                                    </AlertDialogTitle>
+                                                                    <AlertDialogDescription className="whitespace-pre-wrap break-all mt-2 font-mono text-xs bg-muted/50 p-4 rounded-xl border border-border/50 max-h-60 overflow-y-auto">
+                                                                        {downloadErrorMessage}
+                                                                    </AlertDialogDescription>
+                                                                </AlertDialogHeader>
+                                                                <AlertDialogFooter>
+                                                                    <AlertDialogCancel className="rounded-xl w-full sm:w-auto">{t("ui.common.confirm")}</AlertDialogCancel>
+                                                                </AlertDialogFooter>
+                                                            </AlertDialogContent>
+                                                        </AlertDialog>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        )}
+                                    </div>
+
+                                    {userDbConfig && (
+                                        <div className="border-t border-border/60 pt-8">
+                                            <div className="space-y-5">
+                                                <div className="flex flex-col gap-1">
+                                                    <h2 className="text-lg font-bold text-card-foreground flex items-center gap-2">
+                                                        <Database className="h-5 w-5" />
+                                                        {t("ui.settings.userDatabaseConfig")}
+                                                    </h2>
+                                                    <div className="text-sm text-muted-foreground leading-relaxed" dangerouslySetInnerHTML={{ __html: t("ui.settings.userDatabaseDesc") }} />
+                                                </div>
+                                                <div className="space-y-4">
+                                                    <div className="space-y-3">
+                                                        <div className="flex items-center gap-3">
+                                                            <HardDrive className="h-5 w-5 text-muted-foreground" />
+                                                            <span className="text-sm font-medium">{t("ui.settings.databaseType")}</span>
                                                         </div>
-                                                        <div className="space-y-2">
-                                                            <Label className="text-xs text-muted-foreground ml-1">{t("ui.settings.databasePassword")}</Label>
-                                                            <div className="relative">
-                                                                <Input
-                                                                    type={showDbPassword ? "text" : "password"}
-                                                                    value={userDbConfig.password}
-                                                                    onChange={(e) => updateUserDbConfig({ password: e.target.value })}
-                                                                    placeholder="••••••••"
-                                                                    className="rounded-xl pr-10"
-                                                                />
-                                                                <Button
-                                                                    type="button"
-                                                                    variant="ghost"
-                                                                    size="icon"
-                                                                    className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent text-muted-foreground hover:text-foreground"
-                                                                    onClick={() => setShowDbPassword(!showDbPassword)}
-                                                                >
-                                                                    {showDbPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
-                                                                </Button>
+                                                        <Select
+                                                            value={userDbConfig.type || "sqlite"}
+                                                            onValueChange={(value) => updateUserDbConfig({ type: value === "sqlite" ? "" : value })}
+                                                        >
+                                                            <SelectTrigger className="rounded-xl">
+                                                                <SelectValue placeholder={t("ui.settings.databaseType")} />
+                                                            </SelectTrigger>
+                                                            <SelectContent className="rounded-xl">
+                                                                <SelectItem value="sqlite">{t("ui.settings.databaseType.sqlite")}</SelectItem>
+                                                                <SelectItem value="postgres">{t("ui.settings.databaseType.postgres")}</SelectItem>
+                                                            </SelectContent>
+                                                        </Select>
+                                                    </div>
+                                                    {userDbConfig.type === 'postgres' && (
+                                                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 animate-in fade-in slide-in-from-top-2 duration-300 border-t border-border pt-4">
+                                                            <div className="space-y-2">
+                                                                <Label className="text-xs text-muted-foreground ml-1">{t("ui.settings.databaseHost")}</Label>
+                                                                <Input value={userDbConfig.host} onChange={(e) => updateUserDbConfig({ host: e.target.value })} placeholder="127.0.0.1" className="rounded-xl" />
+                                                            </div>
+                                                            <div className="space-y-2">
+                                                                <Label className="text-xs text-muted-foreground ml-1">{t("ui.settings.databasePort")}</Label>
+                                                                <Input type="number" value={userDbConfig.port} onChange={(e) => updateUserDbConfig({ port: parseInt(e.target.value) || 5432 })} placeholder="5432" className="rounded-xl" />
+                                                            </div>
+                                                            <div className="space-y-2">
+                                                                <Label className="text-xs text-muted-foreground ml-1">{t("ui.settings.databaseUser")}</Label>
+                                                                <Input value={userDbConfig.userName} onChange={(e) => updateUserDbConfig({ userName: e.target.value })} placeholder="root" className="rounded-xl" />
+                                                            </div>
+                                                            <div className="space-y-2">
+                                                                <Label className="text-xs text-muted-foreground ml-1">{t("ui.settings.databasePassword")}</Label>
+                                                                <div className="relative">
+                                                                    <Input
+                                                                        type={showDbPassword ? "text" : "password"}
+                                                                        value={userDbConfig.password}
+                                                                        onChange={(e) => updateUserDbConfig({ password: e.target.value })}
+                                                                        placeholder="••••••••"
+                                                                        className="rounded-xl pr-10"
+                                                                    />
+                                                                    <Button
+                                                                        type="button"
+                                                                        variant="ghost"
+                                                                        size="icon"
+                                                                        className="absolute right-0 top-0 h-full px-3 py-2 hover:bg-transparent text-muted-foreground hover:text-foreground"
+                                                                        onClick={() => setShowDbPassword(!showDbPassword)}
+                                                                    >
+                                                                        {showDbPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+                                                                    </Button>
+                                                                </div>
+                                                            </div>
+                                                            <div className="space-y-2">
+                                                                <Label className="text-xs text-muted-foreground ml-1">{t("ui.settings.databaseName")}</Label>
+                                                                <Input value={userDbConfig.name} onChange={(e) => updateUserDbConfig({ name: e.target.value })} placeholder="fast_note" className="rounded-xl" />
+                                                            </div>
+                                                            {userDbConfig.type === 'postgres' && (
+                                                                <>
+                                                                    <div className="space-y-2">
+                                                                        <Label className="text-xs text-muted-foreground ml-1">{t("ui.settings.databaseSchema")}</Label>
+                                                                        <Input value={userDbConfig.schema} onChange={(e) => updateUserDbConfig({ schema: e.target.value })} placeholder="public" className="rounded-xl" />
+                                                                    </div>
+                                                                    <div className="space-y-2">
+                                                                        <Label className="text-xs text-muted-foreground ml-1">{t("ui.settings.databaseSslMode")}</Label>
+                                                                        <Select
+                                                                            value={userDbConfig.sslMode || "disable"}
+                                                                            onValueChange={(value) => updateUserDbConfig({ sslMode: value })}
+                                                                        >
+                                                                            <SelectTrigger className="rounded-xl">
+                                                                                <SelectValue placeholder="SSL Mode" />
+                                                                            </SelectTrigger>
+                                                                            <SelectContent className="rounded-xl">
+                                                                                <SelectItem value="disable">disable</SelectItem>
+                                                                                <SelectItem value="require">require</SelectItem>
+                                                                                <SelectItem value="verify-ca">verify-ca</SelectItem>
+                                                                                <SelectItem value="verify-full">verify-full</SelectItem>
+                                                                            </SelectContent>
+                                                                        </Select>
+                                                                    </div>
+                                                                </>
+                                                            )}
+                                                            <div className="space-y-2">
+                                                                <Label className="text-xs text-muted-foreground ml-1">{t("ui.settings.databaseMaxIdleConns")}</Label>
+                                                                <Input type="number" value={userDbConfig.maxIdleConns} onChange={(e) => updateUserDbConfig({ maxIdleConns: parseInt(e.target.value) || 0 })} placeholder="10" className="rounded-xl" />
+                                                            </div>
+                                                            <div className="space-y-2">
+                                                                <Label className="text-xs text-muted-foreground ml-1">{t("ui.settings.databaseMaxOpenConns")}</Label>
+                                                                <Input type="number" value={userDbConfig.maxOpenConns} onChange={(e) => updateUserDbConfig({ maxOpenConns: parseInt(e.target.value) || 0 })} placeholder="100" className="rounded-xl" />
+                                                            </div>
+                                                            <div className="space-y-2">
+                                                                <Label className="text-xs text-muted-foreground ml-1">{t("ui.settings.databaseConnMaxLifetime")}</Label>
+                                                                <Input value={userDbConfig.connMaxLifetime} onChange={(e) => updateUserDbConfig({ connMaxLifetime: e.target.value })} placeholder="30m" className="rounded-xl" />
+                                                            </div>
+                                                            <div className="space-y-2">
+                                                                <Label className="text-xs text-muted-foreground ml-1">{t("ui.settings.databaseConnMaxIdleTime")}</Label>
+                                                                <Input value={userDbConfig.connMaxIdleTime} onChange={(e) => updateUserDbConfig({ connMaxIdleTime: e.target.value })} placeholder="10m" className="rounded-xl" />
+                                                            </div>
+                                                            <div className="space-y-2">
+                                                                <Label className="text-xs text-muted-foreground ml-1">{t("ui.settings.databaseMaxWriteConcurrency")}</Label>
+                                                                <Input type="number" value={userDbConfig.maxWriteConcurrency} onChange={(e) => updateUserDbConfig({ maxWriteConcurrency: parseInt(e.target.value) || 0 })} placeholder="100" className="rounded-xl" />
                                                             </div>
                                                         </div>
-                                                        <div className="space-y-2">
-                                                            <Label className="text-xs text-muted-foreground ml-1">{t("ui.settings.databaseName")}</Label>
-                                                            <Input value={userDbConfig.name} onChange={(e) => updateUserDbConfig({ name: e.target.value })} placeholder="fast_note" className="rounded-xl" />
-                                                        </div>
-                                                        {userDbConfig.type === 'postgres' && (
-                                                            <>
-                                                                <div className="space-y-2">
-                                                                    <Label className="text-xs text-muted-foreground ml-1">{t("ui.settings.databaseSchema")}</Label>
-                                                                    <Input value={userDbConfig.schema} onChange={(e) => updateUserDbConfig({ schema: e.target.value })} placeholder="public" className="rounded-xl" />
-                                                                </div>
-                                                                <div className="space-y-2">
-                                                                    <Label className="text-xs text-muted-foreground ml-1">{t("ui.settings.databaseSslMode")}</Label>
-                                                                    <Select
-                                                                        value={userDbConfig.sslMode || "disable"}
-                                                                        onValueChange={(value) => updateUserDbConfig({ sslMode: value })}
-                                                                    >
-                                                                        <SelectTrigger className="rounded-xl">
-                                                                            <SelectValue placeholder="SSL Mode" />
-                                                                        </SelectTrigger>
-                                                                        <SelectContent className="rounded-xl">
-                                                                            <SelectItem value="disable">disable</SelectItem>
-                                                                            <SelectItem value="require">require</SelectItem>
-                                                                            <SelectItem value="verify-ca">verify-ca</SelectItem>
-                                                                            <SelectItem value="verify-full">verify-full</SelectItem>
-                                                                        </SelectContent>
-                                                                    </Select>
-                                                                </div>
-                                                            </>
-                                                        )}
-                                                        <div className="space-y-2">
-                                                            <Label className="text-xs text-muted-foreground ml-1">{t("ui.settings.databaseMaxIdleConns")}</Label>
-                                                            <Input type="number" value={userDbConfig.maxIdleConns} onChange={(e) => updateUserDbConfig({ maxIdleConns: parseInt(e.target.value) || 0 })} placeholder="10" className="rounded-xl" />
-                                                        </div>
-                                                        <div className="space-y-2">
-                                                            <Label className="text-xs text-muted-foreground ml-1">{t("ui.settings.databaseMaxOpenConns")}</Label>
-                                                            <Input type="number" value={userDbConfig.maxOpenConns} onChange={(e) => updateUserDbConfig({ maxOpenConns: parseInt(e.target.value) || 0 })} placeholder="100" className="rounded-xl" />
-                                                        </div>
-                                                        <div className="space-y-2">
-                                                            <Label className="text-xs text-muted-foreground ml-1">{t("ui.settings.databaseConnMaxLifetime")}</Label>
-                                                            <Input value={userDbConfig.connMaxLifetime} onChange={(e) => updateUserDbConfig({ connMaxLifetime: e.target.value })} placeholder="30m" className="rounded-xl" />
-                                                        </div>
-                                                        <div className="space-y-2">
-                                                            <Label className="text-xs text-muted-foreground ml-1">{t("ui.settings.databaseConnMaxIdleTime")}</Label>
-                                                            <Input value={userDbConfig.connMaxIdleTime} onChange={(e) => updateUserDbConfig({ connMaxIdleTime: e.target.value })} placeholder="10m" className="rounded-xl" />
-                                                        </div>
-                                                        <div className="space-y-2">
-                                                            <Label className="text-xs text-muted-foreground ml-1">{t("ui.settings.databaseMaxWriteConcurrency")}</Label>
-                                                            <Input type="number" value={userDbConfig.maxWriteConcurrency} onChange={(e) => updateUserDbConfig({ maxWriteConcurrency: parseInt(e.target.value) || 0 })} placeholder="100" className="rounded-xl" />
-                                                        </div>
-                                                    </div>
-                                                )}
-                                                <div className="flex flex-wrap items-center gap-3 pt-2">
-                                                    <Button onClick={handleTestUserDb} disabled={isTestingUserDb} variant="outline" className="rounded-xl">
-                                                        {isTestingUserDb ? (
-                                                            <><Loader2 className="h-4 w-4 mr-2 animate-spin" />{t("ui.auth.submitting")}</>
-                                                        ) : (
-                                                            <><Zap className="h-4 w-4 mr-2" />{t("ui.settings.testConnection")}</>
-                                                        )}
-                                                    </Button>
-                                                    <Button onClick={handleSaveUserDb} disabled={savingUserDb || !hasTestedUserDb} className="rounded-xl">
-                                                        {savingUserDb ? (
-                                                            <><Loader2 className="h-4 w-4 mr-2 animate-spin" />{t("ui.auth.submitting")}</>
-                                                        ) : (
-                                                            <><Save className="h-4 w-4 mr-2" />{t("ui.settings.saveSettings")}</>
-                                                        )}
-                                                    </Button>
-                                                    {!hasTestedUserDb && !isTestingUserDb && (
-                                                        <span className="text-xs text-muted-foreground animate-pulse">{t("ui.settings.testRequiredBeforeSave")}</span>
                                                     )}
+                                                    <div className="flex flex-wrap items-center gap-3 pt-2">
+                                                        <Button onClick={handleTestUserDb} disabled={isTestingUserDb} variant="outline" className="rounded-xl">
+                                                            {isTestingUserDb ? (
+                                                                <><Loader2 className="h-4 w-4 mr-2 animate-spin" />{t("ui.auth.submitting")}</>
+                                                            ) : (
+                                                                <><Zap className="h-4 w-4 mr-2" />{t("ui.settings.testConnection")}</>
+                                                            )}
+                                                        </Button>
+                                                        <Button onClick={handleSaveUserDb} disabled={savingUserDb || !hasTestedUserDb} className="rounded-xl">
+                                                            {savingUserDb ? (
+                                                                <><Loader2 className="h-4 w-4 mr-2 animate-spin" />{t("ui.auth.submitting")}</>
+                                                            ) : (
+                                                                <><Save className="h-4 w-4 mr-2" />{t("ui.settings.saveSettings")}</>
+                                                            )}
+                                                        </Button>
+                                                        {!hasTestedUserDb && !isTestingUserDb && (
+                                                            <span className="text-xs text-muted-foreground animate-pulse">{t("ui.settings.testRequiredBeforeSave")}</span>
+                                                        )}
+                                                    </div>
                                                 </div>
                                             </div>
                                         </div>
                                     )}
-                                </TabsContent>
 
-                                <TabsContent value="tunnel" className="p-6 space-y-5 mt-0 outline-none">
-                                    <div className="flex flex-col gap-1">
-                                        <h2 className="text-lg font-bold text-card-foreground flex items-center gap-2">
-                                            <Router className="h-5 w-5" />
-                                            {t("ui.settings.tunnelGatewayConfig")}
-                                        </h2>
-                                        <p className="text-sm text-muted-foreground whitespace-pre-line" dangerouslySetInnerHTML={{ __html: t("ui.settings.tunnelGatewayDesc") }} />
-                                    </div>
-
-                                    {cloudflareConfig && (
-                                        <div className="space-y-4">
-                                            <div className="space-y-1">
-                                                <h3 className="text-md font-semibold text-primary">Cloudflare Tunnel</h3>
-                                                <p className="text-xs text-muted-foreground whitespace-pre-line" dangerouslySetInnerHTML={{ __html: t("ui.settings.cloudflareDesc") }} />
-                                            </div>
-                                            <div className="space-y-3 pl-2">
-                                                <div className="flex items-center gap-3">
-                                                    <div className="flex items-center space-x-2">
-                                                        <Checkbox id="cfEnabled" checked={cloudflareConfig.enabled} onCheckedChange={(checked) => updateCloudflareConfig({ enabled: !!checked })} />
-                                                        <Label htmlFor="cfEnabled" className="text-sm cursor-pointer">{t("ui.common.isEnabled")}</Label>
-                                                    </div>
-                                                </div>
-                                                <div className="space-y-1">
-                                                    <Label className="text-sm font-medium">Token</Label>
-                                                    <Input value={cloudflareConfig.token} onChange={(e) => updateCloudflareConfig({ token: e.target.value })} placeholder="e.g. eyJh..." className="rounded-xl" />
-                                                </div>
-                                                <div className="flex flex-col gap-1 pt-1">
-                                                    <div className="flex items-center space-x-2">
-                                                        <Checkbox id="cfLogEnabled" checked={cloudflareConfig.logEnabled} onCheckedChange={(checked) => updateCloudflareConfig({ logEnabled: !!checked })} />
-                                                        <Label htmlFor="cfLogEnabled" className="text-sm cursor-pointer">{t("ui.settings.enableLog")}</Label>
-                                                    </div>
-                                                    <p className="text-xs text-muted-foreground pl-6">{t("ui.settings.cloudflareLogDesc")}</p>
-                                                </div>
-                                                <div className="flex items-center gap-3 pt-2">
-                                                    <Button onClick={handleSaveCloudflare} disabled={savingCloudflare} className="rounded-xl">
-                                                        {savingCloudflare ? (
-                                                            <><Loader2 className="h-4 w-4 mr-2 animate-spin" />{t("ui.auth.submitting")}</>
-                                                        ) : (
-                                                            <><Save className="h-4 w-4 mr-2" />{t("ui.settings.saveCloudflare")}</>
-                                                        )}
-                                                    </Button>
-                                                    <Button onClick={handleTestCloudflared} disabled={isTestingCloudflared} className="rounded-xl" variant="outline">
-                                                        {isTestingCloudflared ? (
-                                                            <><Loader2 className="h-4 w-4 mr-2 animate-spin" />{t("ui.common.downloading")}</>
-                                                        ) : (
-                                                            <><Download className="h-4 w-4 mr-2" />{t("ui.settings.downloadCloudflared")}</>
-                                                        )}
-                                                    </Button>
-                                                    <AlertDialog open={showDownloadError} onOpenChange={setShowDownloadError}>
-                                                        <AlertDialogContent className="rounded-2xl max-w-2xl w-[90vw]">
-                                                            <AlertDialogHeader>
-                                                                <AlertDialogTitle className="text-destructive flex items-center gap-2">
-                                                                    <Shield className="h-5 w-5" />
-                                                                    {t("ui.settings.downloadFailed")}
-                                                                 </AlertDialogTitle>
-                                                                 <AlertDialogDescription className="whitespace-pre-wrap break-all mt-2 font-mono text-xs bg-muted/50 p-4 rounded-xl border border-border/50 max-h-60 overflow-y-auto">
-                                                                     {downloadErrorMessage}
-                                                                 </AlertDialogDescription>
-                                                             </AlertDialogHeader>
-                                                             <AlertDialogFooter>
-                                                                 <AlertDialogCancel className="rounded-xl w-full sm:w-auto">{t("ui.common.confirm")}</AlertDialogCancel>
-                                                             </AlertDialogFooter>
-                                                         </AlertDialogContent>
-                                                     </AlertDialog>
-                                                 </div>
-                                             </div>
-                                         </div>
-                                     )}
-                                 </TabsContent>
-
-                                <TabsContent value="extensions" className="p-6 space-y-8 mt-0 outline-none">
-                                    <ExtensionsGuide />
                                     <div className="border-t border-border/60 pt-8">
                                         <McpSettings />
                                     </div>

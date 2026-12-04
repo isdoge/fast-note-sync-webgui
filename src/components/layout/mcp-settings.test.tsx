@@ -84,11 +84,12 @@ describe("McpSettings", () => {
     mocks.getConfig.mockResolvedValue(baseConfig)
   })
 
-  it("renders endpoints and token guide without read-only OAuth summary", async () => {
+  it("renders endpoints, folded MCP boundary description, and token guide without read-only OAuth summary", async () => {
     render(<McpSettings />)
     expect(await screen.findByText("https://notes.example.test/api/mcp")).toBeInTheDocument()
     expect(screen.getByText("https://notes.example.test/api/mcp/sse")).toBeInTheDocument()
-    expect(screen.getByText(/p:mcp/)).toBeInTheDocument()
+    expect(screen.getByText(zhCN["ui.extensions.boundary.mcpDesc"])).toBeInTheDocument()
+    expect(screen.getByText(zhCN["ui.mcp.tokenGuideDesc"])).toBeInTheDocument()
     expect(screen.queryByText(/OAuth 状态/)).not.toBeInTheDocument()
     expect(screen.queryByText("secretConfigured")).not.toBeInTheDocument()
   })

@@ -119,6 +119,7 @@ export function McpSettings() {
             )}
           </div>
           <p className="text-sm text-muted-foreground">{t("ui.mcp.description")}</p>
+          <p className="text-xs text-muted-foreground">{t("ui.extensions.boundary.mcpDesc")}</p>
         </div>
         <Button variant="ghost" size="icon" onClick={() => void loadConfig()} disabled={loading} aria-label={t("ui.common.refresh")}>
           <RefreshCw className="h-4 w-4" />
