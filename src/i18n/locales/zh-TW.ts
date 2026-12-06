@@ -22,6 +22,8 @@ export default {
     "ui.nativeDirectory.userId": "使用者 #{{uid}}",
     "ui.nativeDirectory.vaultId": "筆記庫 #{{id}}",
     "ui.nativeDirectory.syncedFiles": "已同步檔案",
+    "ui.nativeDirectory.syncedCountsHelp": "依已確認的同步記錄統計",
+    "ui.nativeDirectory.syncedCountsUnavailable": "統計暫時無法使用",
     "ui.nativeDirectory.pending": "待處理",
     "ui.nativeDirectory.failed": "失敗",
     "ui.nativeDirectory.lastScan": "上次掃描",

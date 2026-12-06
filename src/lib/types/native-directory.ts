@@ -40,6 +40,7 @@ export interface NativeDirectoryMapping {
   status: NativeDirectoryStatus
   lastScanAt?: number
   lastSyncAt?: number
+  syncedCountsAvailable?: boolean
   syncedFileCount?: number
   syncedNoteCount?: number
   syncedAttachmentCount?: number

@@ -683,11 +683,12 @@ describe("NativeDirectorySettings", () => {
     expect(screen.queryByText("该账号仍有旧版 FastNodeSync-CLI 正在连接")).toBeNull()
   })
 
-  it("shows synced file count and per-kind breakdown, handles settings toggle, and falls back to zero", async () => {
+  it("shows synced file count and per-kind breakdown, and includes enabled settings", async () => {
     mocks.getOverview.mockResolvedValue({
       ...overview,
       mappings: [{
         ...mapping,
+        syncedCountsAvailable: true,
         syncedFileCount: 2412,
         syncedNoteCount: 1603,
         syncedAttachmentCount: 809,
@@ -699,6 +700,7 @@ describe("NativeDirectorySettings", () => {
     expect(await screen.findByText("已同步文件")).toBeInTheDocument()
     expect(screen.getByText("2412")).toBeInTheDocument()
     expect(screen.getByText("笔记 1603 · 附件 809 · 文件夹 286")).toBeInTheDocument()
+    expect(screen.getByText("按已确认的同步记录统计")).toBeInTheDocument()
     populatedView.unmount()
 
     mocks.getOverview.mockResolvedValue({
@@ -706,6 +708,7 @@ describe("NativeDirectorySettings", () => {
       mappings: [{
         ...mapping,
         includeSettings: true,
+        syncedCountsAvailable: true,
         syncedFileCount: 2420,
         syncedNoteCount: 1603,
         syncedAttachmentCount: 809,
@@ -713,16 +716,64 @@ describe("NativeDirectorySettings", () => {
         syncedSettingCount: 8,
       }],
     })
-    const settingsView = setup()
+    setup()
     expect(await screen.findByText("2420")).toBeInTheDocument()
     expect(screen.getByText("笔记 1603 · 附件 809 · 文件夹 286 · 库配置 8")).toBeInTheDocument()
-    settingsView.unmount()
+  })
 
-    mocks.getOverview.mockResolvedValue(overview)
+  it("marks explicit unavailable statistics without affecting task counts", async () => {
+    mocks.getOverview.mockResolvedValue({
+      ...overview,
+      mappings: [{ ...mapping, syncedCountsAvailable: false, pendingCount: 7, failedCount: 2 }],
+    })
+    setup()
+    expect(await screen.findByText("统计暂不可用")).toBeInTheDocument()
+    expect(screen.queryByText(/笔记 .*附件/)).toBeNull()
+    expect(screen.getByText("待处理").previousSibling).toHaveTextContent("7")
+    expect(screen.getByText("失败").previousSibling).toHaveTextContent("2")
+  })
+
+  it("supports legacy totals and breakdowns without a capability flag", async () => {
+    mocks.getOverview.mockResolvedValue({
+      ...overview,
+      mappings: [{ ...mapping, syncedFileCount: 3, syncedNoteCount: 2, syncedAttachmentCount: 1 }],
+    })
+    const totalView = setup()
+    expect(await screen.findByText("已同步文件")).toBeInTheDocument()
+    expect(screen.getByText("3")).toBeInTheDocument()
+    expect(screen.getByText(/笔记 2 · 附件 1/)).toBeInTheDocument()
+    totalView.unmount()
+
+    mocks.getOverview.mockResolvedValue({
+      ...overview,
+      mappings: [{ ...mapping, syncedNoteCount: 2, syncedAttachmentCount: 1 }],
+    })
+    setup()
+    expect(await screen.findByText("3")).toBeInTheDocument()
+    expect(screen.getByText(/笔记 2 · 附件 1/)).toBeInTheDocument()
+  })
+
+  it("does not show a false zero when count fields are missing", async () => {
+    mocks.getOverview.mockResolvedValue({
+      ...overview,
+      mappings: [{ ...mapping, syncedCountsAvailable: true }],
+    })
     setup()
     expect(await screen.findByText("已同步文件")).toBeInTheDocument()
+    expect(screen.getByText("已同步文件").previousSibling).toHaveTextContent("-")
+    expect(screen.getByText("笔记 - · 附件 - · 文件夹 -")).toBeInTheDocument()
+    expect(screen.queryByText("笔记 0 · 附件 0 · 文件夹 0")).toBeNull()
+  })
+
+  it("keeps real zero counts visible without a capability flag", async () => {
+    mocks.getOverview.mockResolvedValue({
+      ...overview,
+      mappings: [{ ...mapping, syncedFileCount: 0, syncedNoteCount: 0, syncedAttachmentCount: 0, syncedFolderCount: 0 }],
+    })
+    setup()
+    expect(await screen.findByText("已同步文件")).toBeInTheDocument()
+    expect(screen.getByText("已同步文件").previousSibling).toHaveTextContent("0")
     expect(screen.getByText("笔记 0 · 附件 0 · 文件夹 0")).toBeInTheDocument()
-    expect(screen.getByText(zhCN["ui.extensions.boundary.nativeDirDesc"])).toBeInTheDocument()
-    expect(screen.getByText(zhCN["ui.extensions.boundary.cliDesc"])).toBeInTheDocument()
+    expect(screen.queryByText("统计暂不可用")).toBeNull()
   })
 })

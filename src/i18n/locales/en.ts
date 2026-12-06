@@ -22,6 +22,8 @@ export default {
     "ui.nativeDirectory.userId": "User #{{uid}}",
     "ui.nativeDirectory.vaultId": "Vault #{{id}}",
     "ui.nativeDirectory.syncedFiles": "Synced files",
+    "ui.nativeDirectory.syncedCountsHelp": "Based on confirmed sync records",
+    "ui.nativeDirectory.syncedCountsUnavailable": "Statistics temporarily unavailable",
     "ui.nativeDirectory.pending": "Pending",
     "ui.nativeDirectory.failed": "Failed",
     "ui.nativeDirectory.lastScan": "Last scan",

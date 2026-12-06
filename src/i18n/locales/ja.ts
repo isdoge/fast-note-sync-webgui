@@ -22,6 +22,8 @@ export default {
     "ui.nativeDirectory.userId": "ユーザー #{{uid}}",
     "ui.nativeDirectory.vaultId": "ライブラリ #{{id}}",
     "ui.nativeDirectory.syncedFiles": "同期済みファイル",
+    "ui.nativeDirectory.syncedCountsHelp": "確認済みの同期記録に基づく集計",
+    "ui.nativeDirectory.syncedCountsUnavailable": "統計は現在利用できません",
     "ui.nativeDirectory.pending": "保留中",
     "ui.nativeDirectory.failed": "失敗",
     "ui.nativeDirectory.lastScan": "最終スキャン",

@@ -22,6 +22,8 @@ export default {
     "ui.nativeDirectory.userId": "사용자 #{{uid}}",
     "ui.nativeDirectory.vaultId": "보관함 #{{id}}",
     "ui.nativeDirectory.syncedFiles": "동기화된 파일",
+    "ui.nativeDirectory.syncedCountsHelp": "확인된 동기화 기록 기준 통계",
+    "ui.nativeDirectory.syncedCountsUnavailable": "통계를 일시적으로 사용할 수 없습니다",
     "ui.nativeDirectory.pending": "대기 중",
     "ui.nativeDirectory.failed": "실패",
     "ui.nativeDirectory.lastScan": "마지막 검사",
