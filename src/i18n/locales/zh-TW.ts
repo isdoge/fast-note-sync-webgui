@@ -842,6 +842,7 @@ export default {
     "ui.system.upgradeSuccess": "升級觸發成功，頁面即將刷新",
     "ui.system.upgradeFailed": "升級觸發失敗",
     "ui.system.upgradeContainerHint": "容器部署：請拉取新映像檔並重建容器完成升級",
+    "ui.system.upgradeContainerNote": "提示：目前執行於容器中，可直接升級；日後重建容器前請記得同步修改映像檔版本號，以免退回舊版。",
     "ui.system.upgradeRefreshTimeout": "升級已完成，但服務尚未恢復可用，請手動重新整理頁面。",
     "ui.system.viewChangelog": "查看更新日誌",
     "ui.system.getVersionError": "獲取版本資訊失敗",

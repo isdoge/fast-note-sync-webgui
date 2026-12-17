@@ -41,7 +41,9 @@ export function VersionOverview({ showUpgrade = true, children }: { showUpgrade?
     const { resolvedTheme } = useTheme()
     const { openConfirmDialog } = useConfirmDialog()
     const serverInContainer = useAppStore(state => state.serverInContainer)
+    const serverUpgradeDisabled = useAppStore(state => state.serverUpgradeDisabled)
     const setServerInContainer = useAppStore(state => state.setServerInContainer)
+    const setServerUpgradeDisabled = useAppStore(state => state.setServerUpgradeDisabled)
 
     const highlightClass = resolvedTheme === "dark"
         ? "[&_.hljs-comment]:text-zinc-500 [&_.hljs-quote]:text-zinc-500 [&_.hljs-keyword]:text-sky-300 [&_.hljs-selector-tag]:text-sky-300 [&_.hljs-literal]:text-sky-300 [&_.hljs-title]:text-emerald-300 [&_.hljs-section]:text-emerald-300 [&_.hljs-name]:text-emerald-300 [&_.hljs-string]:text-amber-300 [&_.hljs-attr]:text-amber-300 [&_.hljs-template-tag]:text-amber-300 [&_.hljs-number]:text-fuchsia-300 [&_.hljs-built_in]:text-violet-300 [&_.hljs-type]:text-violet-300"
@@ -138,6 +140,7 @@ export function VersionOverview({ showUpgrade = true, children }: { showUpgrade?
                 void pollHealth()
             } else if (res.code === 540) {
                 setServerInContainer(true)
+                setServerUpgradeDisabled(true)
                 toast.info(res.message || t("ui.system.upgradeContainerHint"))
                 setIsUpgrading(false)
             } else {
@@ -174,6 +177,12 @@ export function VersionOverview({ showUpgrade = true, children }: { showUpgrade?
                         <code className="px-3 py-1 bg-primary/10 text-primary rounded-lg text-sm font-mono font-bold border border-primary/20 shadow-sm">{targetVersion}</code>
                     </div>
                 </div>
+
+                {serverInContainer && (
+                    <div className="text-xs text-muted-foreground bg-muted/40 px-3 py-2 rounded-lg border border-border/50">
+                        {t("ui.system.upgradeContainerNote")}
+                    </div>
+                )}
 
                 {changelog && (
                     <div className="space-y-2">
@@ -299,7 +308,7 @@ export function VersionOverview({ showUpgrade = true, children }: { showUpgrade?
                                                 {t("ui.system.viewRelease")} <ExternalLink className="h-3 w-3" />
                                             </a>
                                         )}
-                                        {showUpgrade && !serverInContainer && (updateResult?.hasUpdate || versionInfo?.versionIsNew) && (
+                                        {showUpgrade && !serverUpgradeDisabled && (updateResult?.hasUpdate || versionInfo?.versionIsNew) && (
                                             <Button
                                                 variant="ghost"
                                                 size="sm"
@@ -326,7 +335,12 @@ export function VersionOverview({ showUpgrade = true, children }: { showUpgrade?
                                     </div>
                                 </div>
                             </div>
-                            {showUpgrade && serverInContainer && (updateResult?.hasUpdate || versionInfo?.versionIsNew) && (
+                            {showUpgrade && serverInContainer && !serverUpgradeDisabled && (updateResult?.hasUpdate || versionInfo?.versionIsNew) && (
+                                <div className="text-xs text-muted-foreground">
+                                    {t("ui.system.upgradeContainerNote")}
+                                </div>
+                            )}
+                            {showUpgrade && serverUpgradeDisabled && (updateResult?.hasUpdate || versionInfo?.versionIsNew) && (
                                 <div className="text-xs text-muted-foreground bg-background/60 px-3 py-2 rounded-lg border border-border/50">
                                     {t("ui.system.upgradeContainerHint")}
                                 </div>

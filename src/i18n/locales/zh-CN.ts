@@ -844,6 +844,7 @@ export default {
     "ui.system.upgradeSuccess": "升级触发成功，页面即将刷新",
     "ui.system.upgradeFailed": "升级触发失败",
     "ui.system.upgradeContainerHint": "容器部署：请拉取新镜像并重建容器完成升级",
+    "ui.system.upgradeContainerNote": "提示：当前运行在容器中，可直接升级；以后重建容器前记得同步修改镜像版本号，以免退回旧版。",
     "ui.system.upgradeRefreshTimeout": "升级已完成，但服务尚未恢复可用，请手动刷新页面。",
     "ui.system.viewChangelog": "查看更新日志",
     "ui.system.getVersionError": "获取版本信息失败",

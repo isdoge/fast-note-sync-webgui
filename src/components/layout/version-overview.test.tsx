@@ -62,6 +62,7 @@ vi.mock("@/components/context/confirm-dialog-context", () => ({
 describe("VersionOverview version links and container mode", () => {
   beforeEach(() => {
     useAppStore.getState().setServerInContainer(false);
+    useAppStore.getState().setServerUpgradeDisabled(false);
   });
 
   it("links current version to its own release tag while keeping new version link on update banner", () => {
@@ -80,25 +81,39 @@ describe("VersionOverview version links and container mode", () => {
     );
   });
 
-  it("shows in-place upgrade button when server runs outside a container", () => {
+  it("shows in-place upgrade button without container note when server runs outside a container", () => {
     render(<VersionOverview showUpgrade={true} />);
 
     expect(screen.getByRole("button", { name: /ui\.system\.upgrade/ })).toBeInTheDocument();
+    expect(screen.queryByText("ui.system.upgradeContainerNote")).not.toBeInTheDocument();
     expect(screen.queryByText("ui.system.upgradeContainerHint")).not.toBeInTheDocument();
   });
 
-  it("replaces in-place upgrade button with container hint when server runs in a container", () => {
+  it("keeps in-place upgrade button and adds small container reminder when running in a container by default", () => {
     useAppStore.getState().setServerInContainer(true);
+    useAppStore.getState().setServerUpgradeDisabled(false);
+    render(<VersionOverview showUpgrade={true} />);
+
+    expect(screen.getByRole("button", { name: /ui\.system\.upgrade/ })).toBeInTheDocument();
+    expect(screen.getByText("ui.system.upgradeContainerNote")).toBeInTheDocument();
+    expect(screen.queryByText("ui.system.upgradeContainerHint")).not.toBeInTheDocument();
+  });
+
+  it("replaces in-place upgrade button with container hint when container in-place upgrade is disabled", () => {
+    useAppStore.getState().setServerInContainer(true);
+    useAppStore.getState().setServerUpgradeDisabled(true);
     render(<VersionOverview showUpgrade={true} />);
 
     expect(screen.queryByRole("button", { name: /ui\.system\.upgrade/ })).not.toBeInTheDocument();
     expect(screen.getByText("ui.system.upgradeContainerHint")).toBeInTheDocument();
   });
 
-  it("defines ui.system.upgradeContainerHint across all five locales", () => {
+  it("defines container upgrade keys across all five locales", () => {
     for (const dict of [zhCN, zhTW, en, ja, ko]) {
-      expect(typeof dict["ui.system.upgradeContainerHint"]).toBe("string");
-      expect(dict["ui.system.upgradeContainerHint"].trim().length).toBeGreaterThan(0);
+      for (const key of ["ui.system.upgradeContainerHint", "ui.system.upgradeContainerNote"] as const) {
+        expect(typeof dict[key]).toBe("string");
+        expect(dict[key].trim().length).toBeGreaterThan(0);
+      }
     }
   });
 });
