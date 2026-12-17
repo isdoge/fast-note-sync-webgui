@@ -36,6 +36,8 @@ interface AppState {
   trashType: 'notes' | 'files';
   /** 版本信息 */
   versionInfo: VersionInfo | null;
+  /** 服务端是否运行在容器中（不持久化，由管理员状态检查实时同步） */
+  serverInContainer: boolean;
   /** 需要高亮的令牌 ID */
   /** Needs highlight token ID / 需要高亮的令牌 ID */
   highlightTokenId: number | null;
@@ -59,6 +61,8 @@ interface AppState {
   cancelNavigation: () => void;
   /** Set version info / 设置版本信息 */
   setVersionInfo: (info: VersionInfo) => void;
+  /** Set server container mode / 设置服务端容器环境标记 */
+  setServerInContainer: (inContainer: boolean) => void;
   /** Toggle Zen mode / 切换 Zen 模式 */
   toggleZenMode: () => void;
   /** Set Zen mode / 设置 Zen 模式 */
@@ -84,6 +88,7 @@ const defaultState = {
   userMenuOpen: false,
   trashType: 'notes' as 'notes' | 'files',
   versionInfo: null,
+  serverInContainer: false,
   highlightTokenId: null,
   currentPath: '',
   currentPathHash: '',
@@ -142,6 +147,8 @@ export const useAppStore = create<AppState>()(
       setUserMenuOpen: (open) => set({ userMenuOpen: open }),
 
       setVersionInfo: (info) => set({ versionInfo: info }),
+
+      setServerInContainer: (inContainer) => set({ serverInContainer: inContainer }),
 
       setHighlightTokenId: (tokenId) => set({ highlightTokenId: tokenId }),
 

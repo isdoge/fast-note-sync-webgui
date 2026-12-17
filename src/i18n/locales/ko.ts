@@ -841,6 +841,7 @@ export default {
     "ui.system.upgrading": "업그레이드 중...",
     "ui.system.upgradeSuccess": "업그레이드 트리거 성공, 페이지가 곧 새로고침됩니다",
     "ui.system.upgradeFailed": "업그레이드 트리거 실패",
+    "ui.system.upgradeContainerHint": "컨테이너 배포: 새 이미지를 받아 컨테이너를 다시 생성하여 업그레이드하세요",
     "ui.system.upgradeRefreshTimeout": "업그레이드가 완료되었으나 서비스가 아직 복구되지 않았습니다. 페이지를 수동으로 새로고침하세요.",
     "ui.system.viewChangelog": "변경 로그 보기",
     "ui.system.getVersionError": "버전 정보 가져오기 실패",

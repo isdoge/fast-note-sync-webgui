@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { useTranslation } from "react-i18next";
 import { useEffect, useRef, useState } from "react";
 import { useTheme } from "@/components/context/theme-context";
+import { useAppStore } from "@/stores/app-store";
 import { transformObsidianSyntax } from "@/components/note/markdown-editor";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
@@ -39,6 +40,8 @@ export function VersionOverview({ showUpgrade = true, children }: { showUpgrade?
     const upgradePollCancelledRef = useRef(false)
     const { resolvedTheme } = useTheme()
     const { openConfirmDialog } = useConfirmDialog()
+    const serverInContainer = useAppStore(state => state.serverInContainer)
+    const setServerInContainer = useAppStore(state => state.setServerInContainer)
 
     const highlightClass = resolvedTheme === "dark"
         ? "[&_.hljs-comment]:text-zinc-500 [&_.hljs-quote]:text-zinc-500 [&_.hljs-keyword]:text-sky-300 [&_.hljs-selector-tag]:text-sky-300 [&_.hljs-literal]:text-sky-300 [&_.hljs-title]:text-emerald-300 [&_.hljs-section]:text-emerald-300 [&_.hljs-name]:text-emerald-300 [&_.hljs-string]:text-amber-300 [&_.hljs-attr]:text-amber-300 [&_.hljs-template-tag]:text-amber-300 [&_.hljs-number]:text-fuchsia-300 [&_.hljs-built_in]:text-violet-300 [&_.hljs-type]:text-violet-300"
@@ -133,6 +136,10 @@ export function VersionOverview({ showUpgrade = true, children }: { showUpgrade?
                 }
 
                 void pollHealth()
+            } else if (res.code === 540) {
+                setServerInContainer(true)
+                toast.info(res.message || t("ui.system.upgradeContainerHint"))
+                setIsUpgrading(false)
             } else {
                 toast.error(res.message || t("ui.system.upgradeFailed"))
                 setIsUpgrading(false)
@@ -292,7 +299,7 @@ export function VersionOverview({ showUpgrade = true, children }: { showUpgrade?
                                                 {t("ui.system.viewRelease")} <ExternalLink className="h-3 w-3" />
                                             </a>
                                         )}
-                                        {showUpgrade && (updateResult?.hasUpdate || versionInfo?.versionIsNew) && (
+                                        {showUpgrade && !serverInContainer && (updateResult?.hasUpdate || versionInfo?.versionIsNew) && (
                                             <Button
                                                 variant="ghost"
                                                 size="sm"
@@ -319,6 +326,11 @@ export function VersionOverview({ showUpgrade = true, children }: { showUpgrade?
                                     </div>
                                 </div>
                             </div>
+                            {showUpgrade && serverInContainer && (updateResult?.hasUpdate || versionInfo?.versionIsNew) && (
+                                <div className="text-xs text-muted-foreground bg-background/60 px-3 py-2 rounded-lg border border-border/50">
+                                    {t("ui.system.upgradeContainerHint")}
+                                </div>
+                            )}
                             <div className="space-y-2">
                                 {(updateResult?.releaseNotesContent || versionInfo?.versionNewChangelogContent) && (
                                     <div className={cn("text-xs text-muted-foreground bg-background/50 p-3 rounded-lg border border-border/50 max-h-60 overflow-y-auto leading-relaxed", highlightClass)}>
