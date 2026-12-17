@@ -1,5 +1,11 @@
 import { render, screen } from "@testing-library/react";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import { useAppStore } from "@/stores/app-store";
+import zhCN from "@/i18n/locales/zh-CN";
+import zhTW from "@/i18n/locales/zh-TW";
+import en from "@/i18n/locales/en";
+import ja from "@/i18n/locales/ja";
+import ko from "@/i18n/locales/ko";
 import { VersionOverview } from "./version-overview";
 
 const mocks = vi.hoisted(() => ({
@@ -53,7 +59,11 @@ vi.mock("@/components/context/confirm-dialog-context", () => ({
   }),
 }));
 
-describe("VersionOverview version links", () => {
+describe("VersionOverview version links and container mode", () => {
+  beforeEach(() => {
+    useAppStore.getState().setServerInContainer(false);
+  });
+
   it("links current version to its own release tag while keeping new version link on update banner", () => {
     render(<VersionOverview showUpgrade={false} />);
 
@@ -68,5 +78,27 @@ describe("VersionOverview version links", () => {
       "href",
       "https://github.com/isdoge/fast-note-sync-service/releases/tag/3.9.0"
     );
+  });
+
+  it("shows in-place upgrade button when server runs outside a container", () => {
+    render(<VersionOverview showUpgrade={true} />);
+
+    expect(screen.getByRole("button", { name: /ui\.system\.upgrade/ })).toBeInTheDocument();
+    expect(screen.queryByText("ui.system.upgradeContainerHint")).not.toBeInTheDocument();
+  });
+
+  it("replaces in-place upgrade button with container hint when server runs in a container", () => {
+    useAppStore.getState().setServerInContainer(true);
+    render(<VersionOverview showUpgrade={true} />);
+
+    expect(screen.queryByRole("button", { name: /ui\.system\.upgrade/ })).not.toBeInTheDocument();
+    expect(screen.getByText("ui.system.upgradeContainerHint")).toBeInTheDocument();
+  });
+
+  it("defines ui.system.upgradeContainerHint across all five locales", () => {
+    for (const dict of [zhCN, zhTW, en, ja, ko]) {
+      expect(typeof dict["ui.system.upgradeContainerHint"]).toBe("string");
+      expect(dict["ui.system.upgradeContainerHint"].trim().length).toBeGreaterThan(0);
+    }
   });
 });

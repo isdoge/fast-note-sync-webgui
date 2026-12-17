@@ -841,6 +841,7 @@ export default {
     "ui.system.upgrading": "アップグレード中...",
     "ui.system.upgradeSuccess": "アップグレードのトリガーに成功しました。ページが再読み込みされます。",
     "ui.system.upgradeFailed": "アップグレードのトリガーに失敗しました",
+    "ui.system.upgradeContainerHint": "コンテナ環境：新しいイメージを取得してコンテナを再作成してください",
     "ui.system.upgradeRefreshTimeout": "アップグレードが完了しましたが、サービスはまだ利用できません。ページを手動でリフレッシュしてください。",
     "ui.system.viewChangelog": "更新履歴を表示",
     "ui.system.getVersionError": "バージョン情報の取得に失敗しました",

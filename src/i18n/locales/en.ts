@@ -843,6 +843,7 @@ export default {
     "ui.system.upgrading": "Upgrading...",
     "ui.system.upgradeSuccess": "Upgrade triggered successfully, page will refresh shortly",
     "ui.system.upgradeFailed": "Upgrade trigger failed",
+    "ui.system.upgradeContainerHint": "Container deployment: pull the new image and recreate the container to upgrade",
     "ui.system.upgradeRefreshTimeout": "Upgrade completed, but the service is not yet available. Please refresh the page manually.",
     "ui.system.viewChangelog": "View Changelog",
     "ui.system.getVersionError": "Failed to get version information",

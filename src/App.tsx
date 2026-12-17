@@ -63,6 +63,7 @@ function App() {
   const setModule = useAppStore(state => state.setModule)
   const zenMode = useAppStore(state => state.zenMode)
   const setZenMode = useAppStore(state => state.setZenMode)
+  const setServerInContainer = useAppStore(state => state.setServerInContainer)
   const resetState = useAppStore(state => state.resetState)
   const trashType = useAppStore(state => state.trashType)
 
@@ -95,6 +96,7 @@ function App() {
     if (!isLoggedIn) {
       setAdminUid(null)
       setIsAdminByCheck(null)
+      setServerInContainer(false)
       return
     }
 
@@ -120,6 +122,7 @@ function App() {
         if (!isMountedRef.current) return
         if (res.code > 0 && res.data) {
           setIsAdminByCheck(res.data.isAdmin)
+          setServerInContainer(Boolean(res.data.isAdmin && res.data.inContainer))
           if (res.data.isAdmin) {
             const configRes = await fetch(addCacheBuster(`${apiUrl}/api/admin/config`), {
               headers: buildApiHeaders({ token, includeDomain: false, includeContentType: false }),
@@ -152,7 +155,7 @@ function App() {
         return
       }
     }
-  }, [isLoggedIn])
+  }, [isLoggedIn, setServerInContainer])
 
   useEffect(() => {
     if (isLoggedIn) {
