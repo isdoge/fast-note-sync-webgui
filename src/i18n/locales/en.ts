@@ -844,6 +844,7 @@ export default {
     "ui.system.upgradeSuccess": "Upgrade triggered successfully, page will refresh shortly",
     "ui.system.upgradeFailed": "Upgrade trigger failed",
     "ui.system.upgradeContainerHint": "Container deployment: pull the new image and recreate the container to upgrade",
+    "ui.system.upgradeContainerNote": "Tip: Running in a container — in-place upgrade works directly, just remember to update the image tag before recreating the container later.",
     "ui.system.upgradeRefreshTimeout": "Upgrade completed, but the service is not yet available. Please refresh the page manually.",
     "ui.system.viewChangelog": "View Changelog",
     "ui.system.getVersionError": "Failed to get version information",
