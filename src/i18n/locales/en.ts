@@ -1226,6 +1226,8 @@ export default {
     "ui.syncLog.path": "File Path",
     "ui.syncLog.size": "Size",
     "ui.syncLog.client": "Client",
+    "ui.syncLog.device": "Device",
+    "ui.syncLog.searchPlaceholder": "Search path, device, or message...",
     "ui.syncLog.status": "Status",
     "ui.syncLog.message": "Details",
     "ui.syncLog.time": "Record Time",

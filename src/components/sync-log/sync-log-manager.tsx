@@ -6,8 +6,9 @@ import { SyncLogList } from "./sync-log-list";
 import { SyncLogItem } from "@/lib/types/sync-log";
 import { VaultType } from "@/lib/types/vault";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { Logs, RefreshCw, FilterX } from "lucide-react";
+import { Logs, RefreshCw, FilterX, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 interface SyncLogManagerProps {
@@ -28,11 +29,26 @@ export function SyncLogManager({ vault, onVaultChange }: SyncLogManagerProps) {
     const [filterVault, setFilterVault] = useState<string>(vault || "all");
     const [filterType, setFilterType] = useState<string>("all");
     const [filterAction, setFilterAction] = useState<string>("all");
+    const [keywordInput, setKeywordInput] = useState<string>("");
+    const [filterKeyword, setFilterKeyword] = useState<string>("");
     
     // Pagination
     const [currentPage, setCurrentPage] = useState(1);
     const [totalPages, setTotalPages] = useState(1);
     const pageSize = 20;
+
+    useEffect(() => {
+        const timer = window.setTimeout(() => {
+            const trimmed = keywordInput.trim();
+            setFilterKeyword(prev => {
+                if (prev !== trimmed) {
+                    setCurrentPage(1);
+                }
+                return trimmed;
+            });
+        }, 300);
+        return () => window.clearTimeout(timer);
+    }, [keywordInput]);
 
     const fetchLogs = useCallback(() => {
         setLoading(true);
@@ -40,6 +56,7 @@ export function SyncLogManager({ vault, onVaultChange }: SyncLogManagerProps) {
             vault: filterVault === "all" ? undefined : filterVault,
             type: filterType === "all" ? undefined : filterType,
             action: filterAction === "all" ? undefined : filterAction,
+            keyword: filterKeyword || undefined,
             page: currentPage,
             pageSize
         }, (data) => {
@@ -50,7 +67,7 @@ export function SyncLogManager({ vault, onVaultChange }: SyncLogManagerProps) {
         }, () => {
             setLoading(false);
         });
-    }, [handleSyncLogList, filterVault, filterType, filterAction, currentPage]);
+    }, [handleSyncLogList, filterVault, filterType, filterAction, filterKeyword, currentPage]);
 
     // Load vaults for filter
     useEffect(() => {
@@ -85,6 +102,8 @@ export function SyncLogManager({ vault, onVaultChange }: SyncLogManagerProps) {
         setFilterVault("all");
         setFilterType("all");
         setFilterAction("all");
+        setKeywordInput("");
+        setFilterKeyword("");
         setCurrentPage(1);
     };
 
@@ -103,6 +122,31 @@ export function SyncLogManager({ vault, onVaultChange }: SyncLogManagerProps) {
                 </div>
 
                 <div className="flex flex-wrap items-center gap-3 w-full lg:w-auto">
+                    {/* Keyword / Device Search */}
+                    <div className="relative min-w-[200px] flex-1 sm:flex-none sm:w-[230px]">
+                        <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                        <Input
+                            value={keywordInput}
+                            onChange={(e) => setKeywordInput(e.target.value)}
+                            placeholder={t("ui.syncLog.searchPlaceholder")}
+                            className="h-10 rounded-xl bg-card pl-9 pr-8 text-sm"
+                        />
+                        {keywordInput && (
+                            <button
+                                type="button"
+                                onClick={() => {
+                                    setKeywordInput("");
+                                    setFilterKeyword("");
+                                    setCurrentPage(1);
+                                }}
+                                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                                aria-label={t("ui.syncLog.resetFilters")}
+                            >
+                                <X className="h-3.5 w-3.5" />
+                            </button>
+                        )}
+                    </div>
+
                     {/* Vault Selector */}
                     <div className="flex flex-col gap-1.5 min-w-[140px]">
                         <Select value={filterVault} onValueChange={handleVaultFilterChange}>
@@ -208,7 +252,7 @@ export function SyncLogManager({ vault, onVaultChange }: SyncLogManagerProps) {
                             size="icon" 
                             className={cn(
                                 "h-10 w-10 rounded-xl bg-card border-border hover:bg-muted/50 transition-all",
-                                (filterVault !== "all" || filterType !== "all" || filterAction !== "all") && "border-primary/50 text-primary bg-primary/5"
+                                (filterVault !== "all" || filterType !== "all" || filterAction !== "all" || filterKeyword !== "") && "border-primary/50 text-primary bg-primary/5"
                             )}
                             onClick={resetFilters}
                             title={t("ui.syncLog.resetFilters")}

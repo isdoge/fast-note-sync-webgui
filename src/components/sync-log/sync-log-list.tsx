@@ -95,7 +95,8 @@ export function SyncLogList({ logs, vaults, loading, currentPage, totalPages, on
                             <TableHead className="w-[110px] whitespace-nowrap shrink-0"><div className="flex items-center gap-2"><Activity className="h-3.5 w-3.5 text-muted-foreground" /> {t("ui.syncLog.action")}</div></TableHead>
                             <TableHead className="min-w-[250px] whitespace-nowrap shrink-0"><div className="flex items-center gap-2"><FileText className="h-3.5 w-3.5 text-muted-foreground" /> {t("ui.syncLog.path")}</div></TableHead>
                             <TableHead className="w-[100px] whitespace-nowrap shrink-0 text-right">{t("ui.syncLog.size")}</TableHead>
-                            <TableHead className="w-[100px] whitespace-nowrap shrink-0"><div className="flex items-center gap-2 justify-center"><Monitor className="h-3.5 w-3.5 text-muted-foreground" /> {t("ui.syncLog.client")}</div></TableHead>
+                            <TableHead className="w-[130px] whitespace-nowrap shrink-0"><div className="flex items-center gap-2"><Monitor className="h-3.5 w-3.5 text-muted-foreground" /> {t("ui.syncLog.device")}</div></TableHead>
+                            <TableHead className="w-[100px] whitespace-nowrap shrink-0"><div className="flex items-center gap-2 justify-center">{t("ui.syncLog.client")}</div></TableHead>
                             <TableHead className="w-[100px] whitespace-nowrap shrink-0">{t("ui.syncLog.status")}</TableHead>
                             <TableHead className="min-w-[120px] whitespace-nowrap shrink-0">{t("ui.syncLog.changedFields")}</TableHead>
                         </TableRow>
@@ -158,6 +159,11 @@ export function SyncLogList({ logs, vaults, loading, currentPage, totalPages, on
                                 </TableCell>
                                 <TableCell className="text-right text-xs font-mono text-muted-foreground whitespace-nowrap shrink-0">
                                     {formatSize(log.size)}
+                                </TableCell>
+                                <TableCell className="whitespace-nowrap shrink-0">
+                                    <span className="text-xs font-medium text-foreground max-w-[140px] inline-block truncate align-middle" title={log.clientName || t("ui.common.na")}>
+                                        {log.clientName || t("ui.common.na")}
+                                    </span>
                                 </TableCell>
                                 <TableCell className="text-center whitespace-nowrap shrink-0">
                                     <Tooltip

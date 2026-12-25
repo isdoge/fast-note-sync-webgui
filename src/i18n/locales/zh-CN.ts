@@ -1226,6 +1226,8 @@ export default {
     "ui.syncLog.path": "文件路径",
     "ui.syncLog.size": "大小",
     "ui.syncLog.client": "客户端",
+    "ui.syncLog.device": "设备名",
+    "ui.syncLog.searchPlaceholder": "搜索路径、设备名或消息...",
     "ui.syncLog.status": "状态",
     "ui.syncLog.message": "详细信息",
     "ui.syncLog.time": "记录时间",

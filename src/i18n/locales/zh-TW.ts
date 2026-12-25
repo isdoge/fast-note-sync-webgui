@@ -1224,6 +1224,8 @@ export default {
     "ui.syncLog.path": "檔案路徑",
     "ui.syncLog.size": "大小",
     "ui.syncLog.client": "客戶端",
+    "ui.syncLog.device": "裝置名稱",
+    "ui.syncLog.searchPlaceholder": "搜尋路徑、裝置名稱或訊息...",
     "ui.syncLog.status": "狀態",
     "ui.syncLog.message": "詳細資訊",
     "ui.syncLog.time": "記錄時間",
