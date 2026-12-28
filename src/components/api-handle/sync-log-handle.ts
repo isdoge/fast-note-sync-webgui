@@ -21,6 +21,7 @@ export function useSyncLogHandle() {
             vault?: string,
             type?: string,
             action?: string,
+            keyword?: string,
             page?: number,
             pageSize?: number
         },
@@ -28,7 +29,7 @@ export function useSyncLogHandle() {
         failCallback?: () => void
     ) => {
         try {
-            const { vault, type, action, page = 1, pageSize = 20 } = params;
+            const { vault, type, action, keyword, page = 1, pageSize = 20 } = params;
             const queryParams = new URLSearchParams({
                 page: page.toString(),
                 pageSize: pageSize.toString()
@@ -37,6 +38,7 @@ export function useSyncLogHandle() {
             if (vault) queryParams.append("vault", vault);
             if (type) queryParams.append("type", type);
             if (action) queryParams.append("action", action);
+            if (keyword && keyword.trim()) queryParams.append("keyword", keyword.trim());
 
             const url = addCacheBuster(`${env.API_URL}/api/sync-logs?${queryParams.toString()}`);
             const response = await fetch(url, {

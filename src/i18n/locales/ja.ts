@@ -1224,6 +1224,8 @@ export default {
     "ui.syncLog.path": "ファイルパス",
     "ui.syncLog.size": "サイズ",
     "ui.syncLog.client": "クライアント",
+    "ui.syncLog.device": "デバイス名",
+    "ui.syncLog.searchPlaceholder": "パス・デバイス名・メッセージで検索...",
     "ui.syncLog.status": "ステータス",
     "ui.syncLog.message": "詳細情報",
     "ui.syncLog.time": "記録時刻",

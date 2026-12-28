@@ -1224,6 +1224,8 @@ export default {
     "ui.syncLog.path": "파일 경로",
     "ui.syncLog.size": "크기",
     "ui.syncLog.client": "클라이언트",
+    "ui.syncLog.device": "기기 이름",
+    "ui.syncLog.searchPlaceholder": "경로, 기기 이름 또는 메시지 검색...",
     "ui.syncLog.status": "상태",
     "ui.syncLog.message": "상세 정보",
     "ui.syncLog.time": "기록 시간",
