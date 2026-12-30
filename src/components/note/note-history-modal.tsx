@@ -1,5 +1,5 @@
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from "@/components/ui/alert-dialog";
-import { ChevronLeft, ChevronRight, History, NotepadText, Apple, Laptop, Chrome, Smartphone, Copy, Check, RotateCcw } from "lucide-react";
+import { ChevronLeft, ChevronRight, History, NotepadText, Apple, Laptop, Chrome, Smartphone, Monitor, Copy, Check, RotateCcw } from "lucide-react";
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useNoteHandle } from "@/components/api-handle/note-handle";
@@ -78,6 +78,8 @@ export function NoteHistoryModal({ isOpen, onClose, vault, notePath, pathHash, i
 
     useEffect(() => {
         if (isOpen) {
+            detailRequestIdRef.current += 1;
+            setDetailLoading(false);
             fetchHistoryList(page);
             setSelectedHistory(null);
             setShowOriginal(false);
@@ -221,11 +223,11 @@ export function NoteHistoryModal({ isOpen, onClose, vault, notePath, pathHash, i
         if (name.includes("web")) {
             return <Chrome className="h-4 w-4 text-[#4285F4] shrink-0" />;
         } else if (name.includes("mac") || name.includes("apple")) {
-            return <Apple className="h-4 w-4 text-[#555555] shrink-0" />;
+            return <Apple className="h-4 w-4 text-foreground/70 shrink-0" />;
         } else if (name.includes("win")) {
             return <WindowsIcon className="h-3.5 w-3.5 text-[#0078D4] shrink-0 translate-y-[1px]" />;
         } else if (name.includes("ios") || name.includes("iphone") || name.includes("ipad")) {
-            return <Smartphone className="h-4 w-4 text-[#555555] shrink-0" />;
+            return <Smartphone className="h-4 w-4 text-foreground/70 shrink-0" />;
         } else if (name.includes("android")) {
             return <AndroidIcon className="h-4 w-4 text-[#3DDC84] shrink-0" />;
         }
@@ -266,7 +268,7 @@ export function NoteHistoryModal({ isOpen, onClose, vault, notePath, pathHash, i
 
     return (
         <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
-            <DialogContent className="max-w-4xl w-[95vw] sm:w-auto max-h-[85vh] sm:max-h-[90vh] flex flex-col p-4 sm:p-6 rounded-lg sm:rounded-xl">
+            <DialogContent className="max-w-4xl w-[95vw] max-h-[85vh] sm:max-h-[90vh] flex flex-col p-4 sm:p-6 rounded-lg sm:rounded-xl">
                 <DialogHeader>
                     <DialogTitle className="flex items-center gap-2 font-normal overflow-hidden text-sm sm:text-base">
                         <History className="h-4 w-4 shrink-0 text-muted-foreground opacity-70" />
@@ -283,30 +285,111 @@ export function NoteHistoryModal({ isOpen, onClose, vault, notePath, pathHash, i
                         {/* 列表部分 - 移动端使用卡片布局 */}
                         <div className="border rounded-md overflow-hidden">
                             {/* 桌面端表格 */}
-                            <div className="hidden sm:block">
+                            <div className="hidden sm:block overflow-x-auto">
                                 <Table>
                                     <TableHeader>
                                         <TableRow>
-                                            <TableHead className="w-[80px]">{t("ui.history.versionLabel")}</TableHead>
-                                            <TableHead>{t("ui.history.clientSource")}</TableHead>
-                                            <TableHead>{t("ui.common.updatedAt")}</TableHead>
-                                            <TableHead className="text-right pr-7">{t("ui.common.viewDetail")}</TableHead>
+                                            <TableHead scope="col" className="w-[76px] whitespace-nowrap">{t("ui.history.versionLabel")}</TableHead>
+                                            <TableHead scope="col" className="w-[128px] whitespace-nowrap">{t("ui.history.clientSource")}</TableHead>
+                                            <TableHead scope="col" className="min-w-[140px] max-w-[200px] whitespace-nowrap">{t("ui.history.deviceName")}</TableHead>
+                                            <TableHead scope="col" className="whitespace-nowrap">{t("ui.common.updatedAt")}</TableHead>
+                                            <TableHead scope="col" className="w-[96px] text-right pr-6 whitespace-nowrap">{t("ui.common.viewDetail")}</TableHead>
                                         </TableRow>
                                     </TableHeader>
                                     <TableBody>
                                         {loading ? (
                                             <TableRow>
-                                                <TableCell colSpan={4} className="text-center py-8 text-muted-foreground">{t("ui.history.loading")}</TableCell>
+                                                <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">{t("ui.history.loading")}</TableCell>
                                             </TableRow>
                                         ) : !Array.isArray(historyList) || Array.isArray(historyList) && historyList.length === 0 ? (
                                             <TableRow>
-                                                <TableCell colSpan={4} className="text-center py-8 text-muted-foreground">{t("ui.history.noHistory")}</TableCell>
+                                                <TableCell colSpan={5} className="text-center py-8 text-muted-foreground">{t("ui.history.noHistory")}</TableCell>
                                             </TableRow>
                                         ) : (
-                                            historyList.filter(item => item !== null).map((item) => (
-                                                <TableRow key={item.id} className={`hover:bg-muted/50 transition-colors ${selectedHistory?.id === item.id ? "bg-muted" : ""}`}>
-                                                    <TableCell className="font-mono">v{item.version}</TableCell>
-                                                    <TableCell className="text-muted-foreground">
+                                            historyList.filter(item => item !== null).map((item) => {
+                                                const deviceName = item.clientName?.trim();
+                                                return (
+                                                    <TableRow key={item.id} className={`hover:bg-muted/50 transition-colors ${selectedHistory?.id === item.id ? "bg-muted" : ""}`}>
+                                                        <TableCell className="font-mono text-xs font-medium tabular-nums whitespace-nowrap">v{item.version}</TableCell>
+                                                        <TableCell className="text-muted-foreground">
+                                                            <Tooltip
+                                                                content={
+                                                                    <div className="flex flex-col gap-1.5 p-1 min-w-[120px]">
+                                                                        <div className="flex justify-between items-center gap-4">
+                                                                            <span className="text-muted-foreground/70">{t("ui.system.wsClientName")}</span>
+                                                                            <span className="font-medium text-foreground capitalize">{item.clientType || t("ui.common.na")}</span>
+                                                                        </div>
+                                                                        <div className="flex justify-between items-center gap-4 border-t border-border/30 pt-1.5">
+                                                                            <span className="text-muted-foreground/70">{t("ui.share.version")}</span>
+                                                                            <span className="font-mono text-foreground font-medium">{item.clientVersion ? `v${item.clientVersion}` : t("ui.common.na")}</span>
+                                                                        </div>
+                                                                        <div className="flex justify-between items-center gap-4 border-t border-border/30 pt-1.5">
+                                                                            <span className="text-muted-foreground/70">{t("ui.common.name")}</span>
+                                                                            <span className="font-semibold text-foreground">{deviceName || t("ui.common.na")}</span>
+                                                                        </div>
+                                                                    </div>
+                                                                }
+                                                            >
+                                                                <div className="flex items-center gap-2 cursor-help">
+                                                                    <Badge
+                                                                        variant="outline"
+                                                                        className="text-xs font-medium px-2 py-0.5 rounded-md hover:bg-primary/5 transition-colors whitespace-nowrap max-w-[112px] truncate"
+                                                                        title={item.clientType || deviceName || t("ui.common.na")}
+                                                                    >
+                                                                        {item.clientType || deviceName || t("ui.common.na")}
+                                                                    </Badge>
+                                                                    {renderClientIcon(item.clientName)}
+                                                                </div>
+                                                            </Tooltip>
+                                                        </TableCell>
+                                                        <TableCell className="max-w-[200px]">
+                                                            {deviceName ? (
+                                                                <span
+                                                                    className="inline-block max-w-[168px] truncate align-middle text-xs font-medium text-foreground"
+                                                                    title={deviceName}
+                                                                >
+                                                                    {deviceName}
+                                                                </span>
+                                                            ) : (
+                                                                <span className="text-xs font-mono text-foreground">
+                                                                    {t("ui.common.na")}
+                                                                </span>
+                                                            )}
+                                                        </TableCell>
+                                                        <TableCell className="text-xs font-mono tabular-nums whitespace-nowrap text-muted-foreground">
+                                                            {item.createdAt ? format(new Date(item.createdAt), "yyyy-MM-dd HH:mm:ss") : "-"}
+                                                        </TableCell>
+                                                        <TableCell className="text-right whitespace-nowrap">
+                                                            <Button variant="ghost" size="sm" onClick={() => handleViewDetail(item.id)}>
+                                                                {t("ui.common.view")}
+                                                            </Button>
+                                                        </TableCell>
+                                                    </TableRow>
+                                                );
+                                            })
+                                        )}
+                                    </TableBody>
+                                </Table>
+                            </div>
+
+                            {/* 移动端卡片列表 */}
+                            <div className="sm:hidden divide-y">
+                                {loading ? (
+                                    <div className="text-center py-8 text-muted-foreground">{t("ui.history.loading")}</div>
+                                ) : !Array.isArray(historyList) || historyList.length === 0 ? (
+                                    <div className="text-center py-8 text-muted-foreground">{t("ui.history.noHistory")}</div>
+                                ) : (
+                                    historyList.filter(item => item !== null).map((item) => {
+                                        const deviceName = item.clientName?.trim();
+                                        return (
+                                            <div
+                                                key={item.id}
+                                                className={`p-3 cursor-pointer transition-colors ${selectedHistory?.id === item.id ? "bg-primary/5" : "hover:bg-muted/40"}`}
+                                                onClick={() => handleViewDetail(item.id)}
+                                            >
+                                                <div className="flex items-center justify-between mb-1">
+                                                    <span className="font-mono font-medium tabular-nums">v{item.version}</span>
+                                                    <div className="flex items-center gap-1.5 text-muted-foreground text-xs">
                                                         <Tooltip
                                                             content={
                                                                 <div className="flex flex-col gap-1.5 p-1 min-w-[120px]">
@@ -320,83 +403,38 @@ export function NoteHistoryModal({ isOpen, onClose, vault, notePath, pathHash, i
                                                                     </div>
                                                                     <div className="flex justify-between items-center gap-4 border-t border-border/30 pt-1.5">
                                                                         <span className="text-muted-foreground/70">{t("ui.common.name")}</span>
-                                                                        <span className="font-semibold text-foreground">{item.clientName || t("ui.common.na")}</span>
+                                                                        <span className="font-semibold text-foreground">{deviceName || t("ui.common.na")}</span>
                                                                     </div>
                                                                 </div>
                                                             }
                                                         >
-                                                            <div className="flex items-center gap-2 cursor-help">
-                                                                <Badge
-                                                                    variant="outline"
-                                                                    className="text-xs font-medium px-2 py-0.5 rounded-md hover:bg-primary/5 transition-colors whitespace-nowrap"
-                                                                >
-                                                                    {item.clientType || item.clientName || t("ui.common.na")}
-                                                                </Badge>
+                                                            <div className="flex items-center gap-1.5 cursor-help min-w-0">
                                                                 {renderClientIcon(item.clientName)}
+                                                                <span className="capitalize max-w-[120px] truncate" title={item.clientType || deviceName || t("ui.common.na")}>
+                                                                    {item.clientType || deviceName || t("ui.common.na")}
+                                                                </span>
                                                             </div>
                                                         </Tooltip>
-                                                    </TableCell>
-                                                    <TableCell className="text-muted-foreground">
-                                                        {item.createdAt ? format(new Date(item.createdAt), "yyyy-MM-dd HH:mm:ss") : "-"}
-                                                    </TableCell>
-                                                    <TableCell className="text-right">
-                                                        <Button variant="ghost" size="sm" onClick={() => handleViewDetail(item.id)}>
-                                                            {t("ui.common.view")}
-                                                        </Button>
-                                                    </TableCell>
-                                                </TableRow>
-                                            ))
-                                        )}
-                                    </TableBody>
-                                </Table>
-                            </div>
-
-                            {/* 移动端卡片列表 */}
-                            <div className="sm:hidden divide-y">
-                                {loading ? (
-                                    <div className="text-center py-8 text-muted-foreground">{t("ui.history.loading")}</div>
-                                ) : !Array.isArray(historyList) || historyList.length === 0 ? (
-                                    <div className="text-center py-8 text-muted-foreground">{t("ui.history.noHistory")}</div>
-                                ) : (
-                                    historyList.filter(item => item !== null).map((item) => (
-                                        <div
-                                            key={item.id}
-                                            className={`p-3 ${selectedHistory?.id === item.id ? "bg-blue-50" : ""}`}
-                                            onClick={() => handleViewDetail(item.id)}
-                                        >
-                                            <div className="flex items-center justify-between mb-1">
-                                                <span className="font-mono font-medium">v{item.version}</span>
-                                                <div className="flex items-center gap-1.5 text-muted-foreground text-xs">
-                                                    <Tooltip
-                                                        content={
-                                                            <div className="flex flex-col gap-1.5 p-1 min-w-[120px]">
-                                                                <div className="flex justify-between items-center gap-4">
-                                                                    <span className="text-muted-foreground/70">{t("ui.system.wsClientName")}</span>
-                                                                    <span className="font-medium text-foreground capitalize">{item.clientType || t("ui.common.na")}</span>
-                                                                </div>
-                                                                <div className="flex justify-between items-center gap-4 border-t border-border/30 pt-1.5">
-                                                                    <span className="text-muted-foreground/70">{t("ui.share.version")}</span>
-                                                                    <span className="font-mono text-foreground font-medium">{item.clientVersion ? `v${item.clientVersion}` : t("ui.common.na")}</span>
-                                                                </div>
-                                                                <div className="flex justify-between items-center gap-4 border-t border-border/30 pt-1.5">
-                                                                    <span className="text-muted-foreground/70">{t("ui.common.name")}</span>
-                                                                    <span className="font-semibold text-foreground">{item.clientName || t("ui.common.na")}</span>
-                                                                </div>
-                                                            </div>
-                                                        }
+                                                    </div>
+                                                </div>
+                                                <div className="flex items-center gap-1.5 mt-1.5 text-xs min-w-0">
+                                                    <Monitor className="h-3 w-3 shrink-0 text-muted-foreground/70" aria-hidden="true" />
+                                                    <span className="text-muted-foreground shrink-0">{t("ui.history.deviceName")}:</span>
+                                                    <span
+                                                        className={deviceName
+                                                            ? "font-medium text-foreground truncate min-w-0"
+                                                            : "font-mono text-foreground"}
+                                                        title={deviceName || t("ui.common.na")}
                                                     >
-                                                        <div className="flex items-center gap-1.5 cursor-help">
-                                                            {renderClientIcon(item.clientName)}
-                                                            <span className="capitalize">{item.clientType || item.clientName || "Unknown"}</span>
-                                                        </div>
-                                                    </Tooltip>
+                                                        {deviceName || t("ui.common.na")}
+                                                    </span>
+                                                </div>
+                                                <div className="mt-1 text-[11px] font-mono tabular-nums text-muted-foreground">
+                                                    {item.createdAt ? format(new Date(item.createdAt), "yyyy-MM-dd HH:mm:ss") : "-"}
                                                 </div>
                                             </div>
-                                            <div className="text-xs text-muted-foreground">
-                                                {item.createdAt ? format(new Date(item.createdAt), "yyyy-MM-dd HH:mm:ss") : "-"}
-                                            </div>
-                                        </div>
-                                    ))
+                                        );
+                                    })
                                 )}
                             </div>
                         </div>

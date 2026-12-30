@@ -39,10 +39,11 @@ export function SyncLogList({ logs, vaults, loading, currentPage, totalPages, on
     };
 
     const formatSize = (bytes: number) => {
-        if (bytes === 0) return "0 B";
+        if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
+        if (bytes < 1024) return `${Math.round(bytes)} B`;
         const k = 1024;
-        const sizes = ["B", "KB", "MB", "GB"];
-        const i = Math.floor(Math.log(bytes) / Math.log(k));
+        const sizes = ["B", "KB", "MB", "GB", "TB"];
+        const i = Math.min(Math.floor(Math.log(bytes) / Math.log(k)), sizes.length - 1);
         return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + " " + sizes[i];
     };
 
@@ -73,7 +74,7 @@ export function SyncLogList({ logs, vaults, loading, currentPage, totalPages, on
 
     if (!loading && logs.length === 0) {
         return (
-            <div className="rounded-xl border border-border bg-card p-24 text-center">
+            <div role="status" className="rounded-xl border border-border bg-card p-24 text-center">
                 <div className="p-4 rounded-full bg-muted w-16 h-16 flex items-center justify-center mx-auto mb-4">
                   <Info className="h-8 w-8 text-muted-foreground" />
                 </div>
@@ -85,26 +86,31 @@ export function SyncLogList({ logs, vaults, loading, currentPage, totalPages, on
 
     return (
         <div className="space-y-4">
-            <div className="rounded-xl border border-border bg-card/50 backdrop-blur-sm overflow-hidden shadow-sm overflow-x-auto">
+            <div
+                className="rounded-xl border border-border bg-card/50 backdrop-blur-sm overflow-hidden shadow-sm overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                tabIndex={0}
+                role="region"
+                aria-label={t("ui.syncLog.title")}
+            >
                 <Table>
                     <TableHeader className="bg-muted/50">
                         <TableRow>
-                            <TableHead className="w-[180px] whitespace-nowrap shrink-0"><div className="flex items-center gap-2"><Clock className="h-3.5 w-3.5 text-muted-foreground" /> {t("ui.syncLog.time")}</div></TableHead>
-                            <TableHead className="w-[120px] whitespace-nowrap shrink-0"><div className="flex items-center gap-2"><HardDrive className="h-3.5 w-3.5 text-muted-foreground" /> {t("ui.syncLog.vault")}</div></TableHead>
-                            <TableHead className="w-[100px] whitespace-nowrap shrink-0"><div className="flex items-center gap-2"><FileType className="h-3.5 w-3.5 text-muted-foreground" /> {t("ui.syncLog.type")}</div></TableHead>
-                            <TableHead className="w-[110px] whitespace-nowrap shrink-0"><div className="flex items-center gap-2"><Activity className="h-3.5 w-3.5 text-muted-foreground" /> {t("ui.syncLog.action")}</div></TableHead>
-                            <TableHead className="min-w-[250px] whitespace-nowrap shrink-0"><div className="flex items-center gap-2"><FileText className="h-3.5 w-3.5 text-muted-foreground" /> {t("ui.syncLog.path")}</div></TableHead>
-                            <TableHead className="w-[100px] whitespace-nowrap shrink-0 text-right">{t("ui.syncLog.size")}</TableHead>
-                            <TableHead className="w-[130px] whitespace-nowrap shrink-0"><div className="flex items-center gap-2"><Monitor className="h-3.5 w-3.5 text-muted-foreground" /> {t("ui.syncLog.device")}</div></TableHead>
-                            <TableHead className="w-[100px] whitespace-nowrap shrink-0"><div className="flex items-center gap-2 justify-center">{t("ui.syncLog.client")}</div></TableHead>
-                            <TableHead className="w-[100px] whitespace-nowrap shrink-0">{t("ui.syncLog.status")}</TableHead>
-                            <TableHead className="min-w-[120px] whitespace-nowrap shrink-0">{t("ui.syncLog.changedFields")}</TableHead>
+                            <TableHead scope="col" className="w-[180px] whitespace-nowrap shrink-0"><div className="flex items-center gap-2"><Clock className="h-3.5 w-3.5 text-muted-foreground" /> {t("ui.syncLog.time")}</div></TableHead>
+                            <TableHead scope="col" className="w-[120px] whitespace-nowrap shrink-0"><div className="flex items-center gap-2"><HardDrive className="h-3.5 w-3.5 text-muted-foreground" /> {t("ui.syncLog.vault")}</div></TableHead>
+                            <TableHead scope="col" className="w-[100px] whitespace-nowrap shrink-0"><div className="flex items-center gap-2"><FileType className="h-3.5 w-3.5 text-muted-foreground" /> {t("ui.syncLog.type")}</div></TableHead>
+                            <TableHead scope="col" className="w-[110px] whitespace-nowrap shrink-0"><div className="flex items-center gap-2"><Activity className="h-3.5 w-3.5 text-muted-foreground" /> {t("ui.syncLog.action")}</div></TableHead>
+                            <TableHead scope="col" className="min-w-[250px] whitespace-nowrap shrink-0"><div className="flex items-center gap-2"><FileText className="h-3.5 w-3.5 text-muted-foreground" /> {t("ui.syncLog.path")}</div></TableHead>
+                            <TableHead scope="col" className="w-[100px] whitespace-nowrap shrink-0 text-right">{t("ui.syncLog.size")}</TableHead>
+                            <TableHead scope="col" className="w-[130px] whitespace-nowrap shrink-0"><div className="flex items-center gap-2"><Monitor className="h-3.5 w-3.5 text-muted-foreground" /> {t("ui.syncLog.device")}</div></TableHead>
+                            <TableHead scope="col" className="w-[100px] whitespace-nowrap shrink-0"><div className="flex items-center gap-2 justify-center">{t("ui.syncLog.client")}</div></TableHead>
+                            <TableHead scope="col" className="w-[100px] whitespace-nowrap shrink-0">{t("ui.syncLog.status")}</TableHead>
+                            <TableHead scope="col" className="min-w-[120px] whitespace-nowrap shrink-0">{t("ui.syncLog.changedFields")}</TableHead>
                         </TableRow>
                     </TableHeader>
                     <TableBody>
                         {logs.map((log) => (
                             <TableRow key={log.id} className="hover:bg-muted/30 transition-colors group">
-                                <TableCell className="text-xs font-mono text-muted-foreground whitespace-nowrap shrink-0">
+                                <TableCell className="text-xs font-mono tabular-nums text-muted-foreground whitespace-nowrap shrink-0">
                                     {format(new Date(log.createdAt), "yyyy-MM-dd HH:mm:ss")}
                                 </TableCell>
                                 <TableCell className="whitespace-nowrap shrink-0">
@@ -157,7 +163,7 @@ export function SyncLogList({ logs, vaults, loading, currentPage, totalPages, on
                                         </span>
                                     </div>
                                 </TableCell>
-                                <TableCell className="text-right text-xs font-mono text-muted-foreground whitespace-nowrap shrink-0">
+                                <TableCell className="text-right text-xs font-mono tabular-nums text-muted-foreground whitespace-nowrap shrink-0">
                                     {formatSize(log.size)}
                                 </TableCell>
                                 <TableCell className="whitespace-nowrap shrink-0">
@@ -218,6 +224,7 @@ export function SyncLogList({ logs, vaults, loading, currentPage, totalPages, on
                         variant="outline"
                         size="icon"
                         className="h-9 w-9 rounded-xl"
+                        aria-label={t("ui.common.previous")}
                         disabled={currentPage === 1 || loading}
                         onClick={() => onPageChange(currentPage - 1)}
                     >
@@ -225,15 +232,16 @@ export function SyncLogList({ logs, vaults, loading, currentPage, totalPages, on
                     </Button>
 
                     <div className="flex items-center gap-1 px-4 py-1.5 bg-muted/50 rounded-xl border border-border/50 shadow-inner">
-                        <span className="text-sm font-semibold">{currentPage}</span>
+                        <span className="text-sm font-semibold tabular-nums">{currentPage}</span>
                         <span className="text-sm text-muted-foreground">/</span>
-                        <span className="text-sm text-muted-foreground">{totalPages}</span>
+                        <span className="text-sm text-muted-foreground tabular-nums">{totalPages}</span>
                     </div>
 
                     <Button
                         variant="outline"
                         size="icon"
                         className="h-9 w-9 rounded-xl"
+                        aria-label={t("ui.common.next")}
                         disabled={currentPage === totalPages || loading}
                         onClick={() => onPageChange(currentPage + 1)}
                     >
