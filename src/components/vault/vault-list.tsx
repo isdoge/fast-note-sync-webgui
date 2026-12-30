@@ -17,6 +17,7 @@ import { CSS } from "@dnd-kit/utilities";
 import { cn } from "@/lib/utils";
 
 import { VaultForceDeleteModal } from "./vault-force-delete-modal";
+import { computeVaultUsage, formatVaultBytes } from "./vault-usage";
 
 
 interface VaultListProps {
@@ -80,6 +81,11 @@ function SortableVaultCard({
   };
 
   const [showToolbar, setShowToolbar] = useState(false);
+  const usage = computeVaultUsage(vault.noteSize, vault.fileSize, vault.size);
+  const usedSpaceLabel = t("ui.vault.usedSpace", { size: formatBytes(usage.displaySize) });
+  const progressLabel = usage.usedSize > 0
+    ? `${usedSpaceLabel} — ${t("ui.vault.note")} ${formatBytes(usage.noteSize)} (${usage.noteShareLabel}) / ${t("ui.vault.attachmentCount")} ${formatBytes(usage.fileSize)} (${usage.fileShareLabel})`
+    : usedSpaceLabel;
 
   return (
     <article
@@ -141,7 +147,7 @@ function SortableVaultCard({
       </header>
 
       {/* 统计信息区 */}
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,9rem),1fr))] gap-3">
         <div
           className="relative flex flex-col gap-2 rounded-xl border border-border/40 bg-muted/30 p-3.5 hover:bg-primary/5 hover:border-primary/20 transition-all group/stat overflow-hidden"
           onClick={(e) => {
@@ -152,13 +158,16 @@ function SortableVaultCard({
           }}
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">{t("ui.vault.note")}</span>
+            <span className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
+              <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#08b94e] shrink-0" aria-hidden="true" />
+              {t("ui.vault.note")}
+            </span>
             <FileText className="h-3.5 w-3.5 text-muted-foreground/40 group-hover/stat:text-primary/60 transition-colors" />
           </div>
-          <div className="flex items-baseline gap-1.5">
-            <span className="text-2xl font-bold tracking-tight">{vault.noteCount}</span>
+          <div className="flex flex-wrap items-baseline gap-1.5">
+            <span className="text-2xl font-bold tracking-tight tabular-nums">{vault.noteCount}</span>
             {vault.noteSize !== undefined && (
-              <span className="text-[10px] text-muted-foreground/60 font-medium whitespace-nowrap">
+              <span className="text-[10px] text-muted-foreground/60 font-medium whitespace-nowrap tabular-nums">
                 {formatBytes(vault.noteSize)}
               </span>
             )}
@@ -178,13 +187,16 @@ function SortableVaultCard({
           }}
         >
           <div className="flex items-center justify-between">
-            <span className="text-[11px] font-medium text-muted-foreground uppercase tracking-wider">{t("ui.vault.attachmentCount")}</span>
+            <span className="flex items-center gap-1.5 text-[11px] font-medium text-muted-foreground uppercase tracking-wider">
+              <span className="inline-block h-1.5 w-1.5 rounded-full bg-[#7C4DFF] shrink-0" aria-hidden="true" />
+              {t("ui.vault.attachmentCount")}
+            </span>
             <Paperclip className="h-3.5 w-3.5 text-muted-foreground/40 group-hover/stat:text-primary/60 transition-colors" />
           </div>
-          <div className="flex items-baseline gap-1.5">
-            <span className="text-2xl font-bold tracking-tight">{vault.fileCount || "0"}</span>
+          <div className="flex flex-wrap items-baseline gap-1.5">
+            <span className="text-2xl font-bold tracking-tight tabular-nums">{vault.fileCount || "0"}</span>
             {vault.fileSize !== undefined && (
-              <span className="text-[10px] text-muted-foreground/60 font-medium whitespace-nowrap">
+              <span className="text-[10px] text-muted-foreground/60 font-medium whitespace-nowrap tabular-nums">
                 {formatBytes(vault.fileSize)}
               </span>
             )}
@@ -197,16 +209,16 @@ function SortableVaultCard({
 
       {/* 容量与时间 */}
       <div className="flex flex-col gap-1.5">
-        <div className="flex items-center justify-between text-[11px]">
-          <div className="flex items-center gap-2 text-muted-foreground/70">
-            <HardDrive className="h-3.5 w-3.5" />
-            <span className="font-medium">{t("ui.vault.totalSize", { size: formatBytes(vault.size) })}</span>
+        <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 text-[11px]">
+          <div className="flex items-center gap-2 min-w-0 text-muted-foreground/70">
+            <HardDrive className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span className="font-medium tabular-nums text-foreground/80">{usedSpaceLabel}</span>
           </div>
-          <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3 shrink-0">
             {vault.updatedAt && (
               <Tooltip content={t("ui.common.updatedAt")} side="top" delay={300}>
-                <span className="flex items-center gap-1.5 text-muted-foreground/60">
-                  <Clock className="h-3 w-3" />
+                <span className="flex items-center gap-1.5 text-muted-foreground/60 tabular-nums whitespace-nowrap">
+                  <Clock className="h-3 w-3 shrink-0" aria-hidden="true" />
                   {vault.updatedAt.split(' ')[0]}
                 </span>
               </Tooltip>
@@ -214,25 +226,31 @@ function SortableVaultCard({
           </div>
         </div>
 
-        {/* 装饰性进度条 (细化显示笔记和附件占用) */}
-        <div className="h-1 w-full rounded-full bg-muted overflow-hidden flex">
-          {parseInt(String(vault.noteSize || 0)) > 0 && (
+        {/* 空间占比进度条 (按笔记与附件在已用空间中的占比分段) */}
+        <div
+          className={cn(
+            "h-1.5 w-full rounded-full bg-muted/80 overflow-hidden flex",
+            usage.noteWidth > 0 && usage.fileWidth > 0 && "gap-[2px]"
+          )}
+          role="img"
+          aria-label={progressLabel}
+          title={progressLabel}
+        >
+          {usage.noteWidth > 0 && (
             <div
-              className="h-full transition-all duration-500"
+              data-segment="note"
+              className="h-full bg-[#08b94e]/75 group-hover:bg-[#08b94e]/90 transition-all duration-500"
               style={{
-                width: `${Math.max(5, Math.min((parseInt(String(vault.noteSize || 0)) / (1024 * 1024 * 1024)) * 100, 100))}%`,
-                backgroundColor: '#08b94e',
-                opacity: 0.3
+                width: `${usage.noteWidth}%`,
               }}
             />
           )}
-          {parseInt(String(vault.fileSize || 0)) > 0 && (
+          {usage.fileWidth > 0 && (
             <div
-              className="h-full transition-all duration-500"
+              data-segment="file"
+              className="h-full bg-[#7C4DFF]/75 group-hover:bg-[#7C4DFF]/90 transition-all duration-500"
               style={{
-                width: `${Math.min((parseInt(String(vault.fileSize || 0)) / (1024 * 1024 * 1024)) * 100, Math.max(0, 100 - (parseInt(String(vault.noteSize || 0)) > 0 ? Math.max(5, Math.min((parseInt(String(vault.noteSize || 0)) / (1024 * 1024 * 1024)) * 100, 100)) : 0)))}%`,
-                backgroundColor: '#7C4DFF',
-                opacity: 0.3
+                width: `${usage.fileWidth}%`,
               }}
             />
           )}
@@ -240,7 +258,7 @@ function SortableVaultCard({
       </div>
 
       {/* 操作按钮区 */}
-      <footer className="flex items-center justify-between gap-2 mt-auto">
+      <footer className="flex flex-wrap items-center justify-between gap-2 mt-auto">
         {editingId === vault.id ? (
           <div className="flex items-center justify-end gap-2 w-full">
             <Button
@@ -594,18 +612,6 @@ export function VaultList({ onNavigateToNotes, onNavigateToAttachments, ftsBleve
     })
   }
 
-  // 格式化字节
-  const formatBytes = (bytes: string | number | undefined): string => {
-    if (bytes === undefined || bytes === null || bytes === "") return "0 B"
-    const numBytes = typeof bytes === 'string' ? parseInt(bytes) : bytes
-    if (isNaN(numBytes) || numBytes === 0) return "0 B"
-
-    if (numBytes < 1024) return `${numBytes} B`
-    if (numBytes < 1024 * 1024) return `${(numBytes / 1024).toFixed(2)} KB`
-    const mb = numBytes / (1024 * 1024)
-    return `${mb.toFixed(2)} MB`
-  }
-
   // 查看仓库配置
   const handleViewConfig = (vaultName: string, e: React.MouseEvent) => {
     e.stopPropagation()
@@ -746,7 +752,7 @@ export function VaultList({ onNavigateToNotes, onNavigateToAttachments, ftsBleve
                       onViewConfig={handleViewConfig}
                       onNavigateToNotes={onNavigateToNotes}
                       onNavigateToAttachments={onNavigateToAttachments}
-                      formatBytes={formatBytes}
+                      formatBytes={formatVaultBytes}
                       t={t}
                       ftsBleveEnabled={ftsBleveEnabled}
                       onRebuildIndex={handleRebuildIndex}

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import { useSyncLogHandle } from "@/components/api-handle/sync-log-handle";
 import { useVaultHandle } from "@/components/api-handle/vault-handle";
@@ -31,6 +31,9 @@ export function SyncLogManager({ vault, onVaultChange }: SyncLogManagerProps) {
     const [filterAction, setFilterAction] = useState<string>("all");
     const [keywordInput, setKeywordInput] = useState<string>("");
     const [filterKeyword, setFilterKeyword] = useState<string>("");
+    const [searchMatchResult, setSearchMatchResult] = useState<{ keyword: string; totalRows: number } | null>(null);
+    const requestIdRef = useRef(0);
+    const isComposingRef = useRef(false);
     
     // Pagination
     const [currentPage, setCurrentPage] = useState(1);
@@ -51,23 +54,42 @@ export function SyncLogManager({ vault, onVaultChange }: SyncLogManagerProps) {
     }, [keywordInput]);
 
     const fetchLogs = useCallback(() => {
+        const requestId = ++requestIdRef.current;
+        const activeKeyword = filterKeyword;
         setLoading(true);
+        if (!activeKeyword) {
+            setSearchMatchResult(null);
+        }
         handleSyncLogList({
             vault: filterVault === "all" ? undefined : filterVault,
             type: filterType === "all" ? undefined : filterType,
             action: filterAction === "all" ? undefined : filterAction,
-            keyword: filterKeyword || undefined,
+            keyword: activeKeyword || undefined,
             page: currentPage,
             pageSize
         }, (data) => {
+            if (requestId !== requestIdRef.current) {
+                return;
+            }
             setLogs(data.list || []);
-            const total = data.pager?.totalRows || 0;
+            const total = data.pager?.totalRows ?? 0;
             setTotalPages(Math.max(1, Math.ceil(total / pageSize)));
+            setSearchMatchResult(activeKeyword ? { keyword: activeKeyword, totalRows: total } : null);
             setLoading(false);
         }, () => {
+            if (requestId !== requestIdRef.current) {
+                return;
+            }
+            setSearchMatchResult(null);
             setLoading(false);
         });
     }, [handleSyncLogList, filterVault, filterType, filterAction, filterKeyword, currentPage]);
+
+    useEffect(() => {
+        return () => {
+            requestIdRef.current += 1;
+        };
+    }, []);
 
     // Load vaults for filter
     useEffect(() => {
@@ -98,14 +120,27 @@ export function SyncLogManager({ vault, onVaultChange }: SyncLogManagerProps) {
         }
     };
 
+    const clearSearchKeyword = useCallback(() => {
+        setKeywordInput("");
+        setFilterKeyword("");
+        setSearchMatchResult(null);
+        setCurrentPage(1);
+    }, []);
+
     const resetFilters = () => {
         setFilterVault("all");
         setFilterType("all");
         setFilterAction("all");
-        setKeywordInput("");
-        setFilterKeyword("");
-        setCurrentPage(1);
+        clearSearchKeyword();
     };
+
+    const trimmedKeywordInput = keywordInput.trim();
+    const showMatchCount =
+        !loading &&
+        Boolean(filterKeyword) &&
+        trimmedKeywordInput === filterKeyword &&
+        searchMatchResult !== null &&
+        searchMatchResult.keyword === filterKeyword;
 
     return (
         <div className="w-full space-y-6 pt-2">
@@ -123,28 +158,67 @@ export function SyncLogManager({ vault, onVaultChange }: SyncLogManagerProps) {
 
                 <div className="flex flex-wrap items-center gap-3 w-full lg:w-auto">
                     {/* Keyword / Device Search */}
-                    <div className="relative min-w-[200px] flex-1 sm:flex-none sm:w-[230px]">
-                        <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                        <Input
-                            value={keywordInput}
-                            onChange={(e) => setKeywordInput(e.target.value)}
-                            placeholder={t("ui.syncLog.searchPlaceholder")}
-                            className="h-10 rounded-xl bg-card pl-9 pr-8 text-sm"
-                        />
-                        {keywordInput && (
-                            <button
-                                type="button"
-                                onClick={() => {
-                                    setKeywordInput("");
-                                    setFilterKeyword("");
-                                    setCurrentPage(1);
+                    <div className="flex items-center gap-2 w-full sm:w-auto">
+                        <div className="relative min-w-0 flex-1 sm:flex-none sm:w-[230px]">
+                            <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                            <Input
+                                value={keywordInput}
+                                onChange={(e) => setKeywordInput(e.target.value)}
+                                onCompositionStart={() => {
+                                    isComposingRef.current = true;
                                 }}
-                                className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                                aria-label={t("ui.syncLog.resetFilters")}
-                            >
-                                <X className="h-3.5 w-3.5" />
-                            </button>
-                        )}
+                                onCompositionEnd={() => {
+                                    isComposingRef.current = false;
+                                }}
+                                onKeyDown={(e) => {
+                                    if (
+                                        e.key === "Escape" &&
+                                        !e.nativeEvent.isComposing &&
+                                        !isComposingRef.current &&
+                                        e.keyCode !== 229 &&
+                                        (keywordInput || filterKeyword)
+                                    ) {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        clearSearchKeyword();
+                                    }
+                                }}
+                                aria-label={t("ui.syncLog.searchPlaceholder")}
+                                placeholder={t("ui.syncLog.searchPlaceholder")}
+                                className="h-10 rounded-xl bg-card pl-9 pr-8 text-sm"
+                            />
+                            {keywordInput && (
+                                <button
+                                    type="button"
+                                    onClick={clearSearchKeyword}
+                                    className="absolute right-2 top-1/2 -translate-y-1/2 rounded-md p-0.5 text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
+                                    aria-label={t("ui.common.clear")}
+                                >
+                                    <X className="h-3.5 w-3.5" />
+                                </button>
+                            )}
+                        </div>
+                        <span
+                            role="status"
+                            aria-live="polite"
+                            className={
+                                showMatchCount
+                                    ? cn(
+                                        "inline-flex items-center h-7 px-2.5 rounded-full border text-xs font-medium tabular-nums whitespace-nowrap shrink-0 transition-colors",
+                                        searchMatchResult.totalRows > 0
+                                            ? "bg-primary/10 text-foreground border-primary/25"
+                                            : "bg-muted/70 text-foreground/80 border-border"
+                                    )
+                                    : "sr-only"
+                            }
+                        >
+                            {showMatchCount ? (
+                                <>
+                                    {t("ui.syncLog.searchMatches")}{" "}
+                                    <span className="font-semibold ml-1">{searchMatchResult.totalRows}</span>
+                                </>
+                            ) : null}
+                        </span>
                     </div>
 
                     {/* Vault Selector */}
@@ -252,10 +326,11 @@ export function SyncLogManager({ vault, onVaultChange }: SyncLogManagerProps) {
                             size="icon" 
                             className={cn(
                                 "h-10 w-10 rounded-xl bg-card border-border hover:bg-muted/50 transition-all",
-                                (filterVault !== "all" || filterType !== "all" || filterAction !== "all" || filterKeyword !== "") && "border-primary/50 text-primary bg-primary/5"
+                                (filterVault !== "all" || filterType !== "all" || filterAction !== "all" || filterKeyword !== "" || trimmedKeywordInput !== "") && "border-primary/50 text-primary bg-primary/5"
                             )}
                             onClick={resetFilters}
                             title={t("ui.syncLog.resetFilters")}
+                            aria-label={t("ui.syncLog.resetFilters")}
                         >
                             <FilterX className="h-4 w-4" />
                         </Button>
@@ -267,6 +342,7 @@ export function SyncLogManager({ vault, onVaultChange }: SyncLogManagerProps) {
                             onClick={fetchLogs}
                             disabled={loading}
                             title={t("ui.common.refresh")}
+                            aria-label={t("ui.common.refresh")}
                         >
                             <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} />
                         </Button>
